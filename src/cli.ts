@@ -13,6 +13,7 @@ import {
   parseEventsJsonl,
 } from "./formats/index.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
+import { runNew, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -41,9 +42,32 @@ program
       process.exitCode = 1;
     }
   });
-program.command("new").argument("<request>").description("Start a new ask").action(notYet("step 3"));
+const withErrors =
+  <A extends unknown[]>(fn: (...args: A) => unknown) =>
+  async (...args: A) => {
+    try {
+      await fn(...args);
+    } catch (e) {
+      console.error(e instanceof z.ZodError ? z.prettifyError(e) : (e as Error).message);
+      process.exitCode = 1;
+    }
+  };
+
+program
+  .command("new")
+  .description("Start a new ask: the Architect asks you questions and writes the tech note")
+  .argument("<request>", "what you want built, in your own words")
+  .option("-C, --project <dir>", "project folder", ".")
+  .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
+  .option("--no-commit", "don't commit the ask's files")
+  .action(withErrors((request: string, flags: RunFlags) => runNew(request, flags)));
 program.command("iterate").argument("<askId>").argument("<change>").description("Reopen an ask with a change").action(notYet("step 5"));
-program.command("status").argument("[askId]").description("Show where asks stand").action(notYet("step 3"));
+program
+  .command("status")
+  .description("Show where asks stand, or one ask's full history")
+  .argument("[askId]", "e.g. ASK-3")
+  .option("-C, --project <dir>", "project folder", ".")
+  .action(withErrors((askId: string | undefined, flags: ProjectFlags) => runStatus(askId, flags)));
 program.command("dashboard").description("Open the history dashboard").action(notYet("step 7"));
 
 program

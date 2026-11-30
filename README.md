@@ -2,7 +2,7 @@
 
 An orchestrator that runs a team of Claude Code roles (Architect, Designer, Analyst, Developers, Reviewers, QA) on any project. Each role runs in a fresh Claude Code process and only sees the deliverables of earlier stages.
 
-> Status: step 2 of the build. Working commands: `init`, `validate`.
+> Status: step 3 of the build. Working commands: `init`, `new` (intake only), `status`, `validate`.
 
 ## Pieces
 | Piece | Where |
@@ -17,6 +17,14 @@ npm install -g github:jsilva05/agentic-workflow
 cd my-app
 orchestrator init                         # interactive
 orchestrator init --client web --client android=apps/android
+```
+
+## Start an ask
+```
+orchestrator new "Let users share a list by link"   # opens the Architect in Claude Code
+orchestrator status                                 # all asks
+orchestrator status ASK-1                           # one ask, with its history
+orchestrator new "..." --runner stub                # try the flow without Claude
 ```
 
 ## In a project
