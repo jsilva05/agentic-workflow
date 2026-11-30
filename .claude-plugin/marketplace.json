@@ -1,6 +1,8 @@
 {
   "name": "agentic-workflow",
-  "owner": { "name": "jsilva05" },
+  "owner": {
+    "name": "jsilva05"
+  },
   "metadata": {
     "description": "Roles for the agentic-workflow orchestrator: a core plugin plus one plugin per client platform"
   },
@@ -14,6 +16,16 @@
       "name": "web",
       "source": "./plugins/web",
       "description": "Web client roles: designer, analyst, developer, reviewers, QA"
+    },
+    {
+      "name": "android",
+      "source": "./plugins/android",
+      "description": "Android client roles: designer, analyst, developer, reviewers, QA"
+    },
+    {
+      "name": "ios",
+      "source": "./plugins/ios",
+      "description": "iOS client roles: designer, analyst, developer, reviewers, QA"
     }
   ]
 }
