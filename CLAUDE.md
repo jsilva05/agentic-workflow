@@ -7,6 +7,7 @@ This repo is a **toolkit**: generic building blocks reused by every project. It 
 - `src/formats/` is the contract between the orchestrator, the roles and the dashboard. Change it deliberately: update the zod schema, the sample in `examples/sample-project/` and the tests together.
 - Deliverables are Markdown with a YAML header; the orchestrator acts only on the header, validated with a schema in `src/formats/deliverables.ts`.
 - Roles only exchange deliverables (files under `asks/ASK-N/`), never reasoning or working notes. Every role starts from a clean slate.
+- Role prompts (`plugins/*/roles/*.md`): write and revise them with Anthropic's skill-creator skill, and follow Claude Code's best practices (e.g. interactive roles interview the user with the AskUserQuestion tool).
 - TypeScript, strict mode, ES modules. Validate anything read from disk with the zod schemas.
 
 ## Layout
