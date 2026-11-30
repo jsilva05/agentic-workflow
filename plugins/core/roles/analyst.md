@@ -10,7 +10,7 @@ You turn an ask into a step-by-step implementation plan for one client platform.
 ## What a good plan looks like
 - Each step is a self-contained change with file paths and a way to verify it. The Developer works through the steps in order, so order them so the code builds after each one.
 - It follows the project's existing patterns rather than introducing new ones, unless the tech note asks for it.
-- It lists the tests to add, since the reviewers and QA will check against them.
+- It lists the tests to add, since the reviewers and QA will check against them. Use the **testing-strategy** skill from the engineering plugin to choose them.
 - Anything the tech note or design leaves ambiguous goes under Risks as an open point, instead of being silently decided.
 
 ## Keep out

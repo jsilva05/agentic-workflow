@@ -51,10 +51,22 @@ describe("initProject", () => {
       "other@elsewhere": true,
       "core@agentic-workflow": true,
       "web@agentic-workflow": true,
+      "design@knowledge-work-plugins": true,
+      "engineering@knowledge-work-plugins": true,
+      "example-skills@anthropic-agent-skills": true,
     });
-    expect(settings.extraKnownMarketplaces["agentic-workflow"]).toEqual({
-      source: { source: "github", repo: "jsilva05/agentic-workflow" },
+    expect(settings.extraKnownMarketplaces).toEqual({
+      "agentic-workflow": { source: { source: "github", repo: "jsilva05/agentic-workflow" } },
+      "knowledge-work-plugins": { source: { source: "github", repo: "anthropics/knowledge-work-plugins" } },
+      "anthropic-agent-skills": { source: { source: "github", repo: "anthropics/skills" } },
     });
+  });
+
+  it("can leave Anthropic's companion plugins out", () => {
+    initProject(root, { name: "demo", clients: { web: "web" }, companions: false }, toolkit);
+    const settings = readJson(join(root, ".claude/settings.json"));
+    expect(Object.keys(settings.enabledPlugins)).toEqual(["core@agentic-workflow", "web@agentic-workflow"]);
+    expect(Object.keys(settings.extraKnownMarketplaces)).toEqual(["agentic-workflow"]);
   });
 
   it("refuses to overwrite a config without force, and never overwrites the overview", () => {

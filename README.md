@@ -19,6 +19,8 @@ orchestrator init                         # interactive
 orchestrator init --client web --client android=apps/android
 ```
 
+`init` also enables Anthropic's `design` and `engineering` plugins and `example-skills`, which the roles use (code-review, design-critique, accessibility-review, ux-copy, design-handoff, system-design, testing-strategy, frontend-design, webapp-testing). Skip them with `--no-companions`. The first time Claude Code opens the project it asks you to trust and install these plugins.
+
 ## Start an ask
 ```
 orchestrator new "Let users share a list by link"   # opens the Architect in Claude Code

@@ -34,6 +34,7 @@ program
   .option("--name <name>", "project name (default: folder name)")
   .option("--client <id[=path]>", "enable a client, optionally with its code folder (repeatable)", (v: string, acc: string[]) => [...acc, v], [] as string[])
   .option("--force", "overwrite an existing .agentic/config.json")
+  .option("--no-companions", "don't enable Anthropic's design, engineering and example-skills plugins")
   .action(async (root: string, flags: InitFlags) => {
     try {
       await runInit(root, flags);

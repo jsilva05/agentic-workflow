@@ -9,7 +9,7 @@ import {
   ProjectConfig,
   ROLE_OVERRIDES_DIR,
 } from "../formats/index.js";
-import { CORE_PLUGIN, type Toolkit } from "../toolkit.js";
+import { COMPANION_PLUGINS, CORE_PLUGIN, type Toolkit } from "../toolkit.js";
 
 export interface InitOptions {
   name: string;
@@ -17,6 +17,8 @@ export interface InitOptions {
   clients: Record<string, string>;
   /** Overwrite an existing .agentic/config.json. Other existing files are never overwritten. */
   force?: boolean;
+  /** Also enable Anthropic's companion plugins (default true). */
+  companions?: boolean;
 }
 
 export interface InitResult {
@@ -74,12 +76,12 @@ export function initProject(root: string, opts: InitOptions, toolkit: Toolkit): 
   write(join(ASKS_DIR, ".gitkeep"), "", false);
 
   const settingsPath = join(".claude", "settings.json");
-  write(settingsPath, mergeSettings(join(root, settingsPath), Object.keys(config.clients), toolkit), true);
+  write(settingsPath, mergeSettings(join(root, settingsPath), Object.keys(config.clients), toolkit, opts.companions ?? true), true);
 
   return { files };
 }
 
-function mergeSettings(path: string, clients: string[], toolkit: Toolkit): string {
+function mergeSettings(path: string, clients: string[], toolkit: Toolkit, companions: boolean): string {
   let settings: z.infer<typeof ClaudeSettings> = {};
   if (existsSync(path)) {
     const parsed = ClaudeSettings.safeParse(JSON.parse(readFileSync(path, "utf8")));
@@ -87,15 +89,14 @@ function mergeSettings(path: string, clients: string[], toolkit: Toolkit): strin
     settings = parsed.data;
   }
 
-  const mp = toolkit.marketplaceName;
-  settings.extraKnownMarketplaces = {
-    ...settings.extraKnownMarketplaces,
-    [mp]: { source: { source: "github", repo: toolkit.marketplaceRepo } },
-  };
-  settings.enabledPlugins = {
-    ...settings.enabledPlugins,
-    ...Object.fromEntries([CORE_PLUGIN, ...clients].map((p) => [`${p}@${mp}`, true])),
-  };
+  const sources = [
+    { marketplace: toolkit.marketplaceName, repo: toolkit.marketplaceRepo, plugins: [CORE_PLUGIN, ...clients] },
+    ...(companions ? COMPANION_PLUGINS : []),
+  ];
+  for (const { marketplace, repo, plugins } of sources) {
+    settings.extraKnownMarketplaces = { ...settings.extraKnownMarketplaces, [marketplace]: { source: { source: "github", repo } } };
+    settings.enabledPlugins = { ...settings.enabledPlugins, ...Object.fromEntries(plugins.map((p) => [`${p}@${marketplace}`, true])) };
+  }
   return JSON.stringify(settings, null, 2) + "\n";
 }
 

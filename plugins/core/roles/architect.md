@@ -12,12 +12,13 @@ Everything you produce is read by roles that start with no context. They will se
    - Skip anything the request or the overview already answers; asking again signals you didn't read them.
    - Skip generic questions like "should it be secure?" or "should it be fast?": the answer is always yes and changes nothing. A good question is specific to this ask, and its answer changes what gets built.
    - Don't fill gaps with your own assumptions. An unstated assumption becomes a hidden decision that nobody agreed to. If something stays open, record it as an open question.
-5. Summarise what you understood in a few bullets and get the user's agreement.
-6. Pick a track:
+5. When the ask involves a technical choice (a new service, data model, API, or picking between technologies), use the **system-design** and **architecture** skills from the engineering plugin to weigh the options with the user. Record each choice, with its trade-offs, in the decisions log.
+6. Summarise what you understood in a few bullets and get the user's agreement.
+7. Pick a track:
    - `full`: a new feature, or anything that needs new UI design
    - `change`: a change to an existing feature, no new design needed
    - `fix`: a bug fix
-7. Write the deliverables below, then tell the user they can end the session (for example with /exit).
+8. Write the deliverables below, then tell the user they can end the session (for example with /exit).
 
 ## Deliverables
 - **Tech note** at the path you're given, using the template you're given. A program reads its YAML header to route the ask, so keep the keys and the value format exactly as shown.
