@@ -2,7 +2,7 @@
 
 An orchestrator that runs a team of Claude Code roles (Architect, Designer, Analyst, Developers, Reviewers, QA) on any project. Each role runs in a fresh Claude Code process and only sees the deliverables of earlier stages.
 
-> Status: step 4 of the build. Asks run through intake, design, analysis and implementation; review and QA come next. Working commands: `init`, `new`, `run`, `status`, `validate`.
+> Status: step 5 of the build. Asks run end to end: intake, design, analysis, implementation, review and QA loops. Next: `iterate` and the dashboard. Working commands: `init`, `new`, `run`, `status`, `validate`.
 
 ## Pieces
 | Piece | Where |
@@ -10,6 +10,14 @@ An orchestrator that runs a team of Claude Code roles (Architect, Designer, Anal
 | `orchestrator` CLI | `src/` |
 | Shared formats (config, asks, events) | `src/formats/` |
 | Role plugins | `plugins/` (marketplace in `.claude-plugin/`) |
+
+## Project settings (`.agentic/config.json`)
+| Key | Default | What |
+| --- | --- | --- |
+| `models.<role>` | Pro profile (Opus for the Architect, Sonnet elsewhere) | Model per role |
+| `loops.maxRounds` | 3 | Developer rounds before an ask escalates to you |
+| `review.secondReviewer` | `full-track` | When reviewer B runs: `full-track`, `always`, `never` |
+| `qa.exploratory` | `false` | Also run exploratory QA (drives the app) |
 
 ## Set up a project
 ```
@@ -48,7 +56,7 @@ my-app/
         design/design.md + mockups
         implementation-detail.md
         dev/round-1.md
-        reviews/round-1-reviewer-a.md
+        reviews/round-1.diff + round-1-reviewer-a.md
         qa/round-1-automation.md
 ```
 

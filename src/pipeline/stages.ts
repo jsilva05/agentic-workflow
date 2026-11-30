@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { z } from "zod";
 import {
@@ -6,6 +6,11 @@ import {
   DesignHeader,
   DevReportHeader,
   ImplementationDetailHeader,
+  QaHeader,
+  ReviewHeader,
+  readVerdict,
+  type QaKind,
+  type Reviewer,
   OVERVIEW_FILE,
   TRACK_STAGES,
   TechNoteHeader,
@@ -43,6 +48,8 @@ export interface StageDef<H extends z.ZodType = z.ZodType> {
   verify?(header: z.infer<H>, ctx: PlanContext): string | undefined;
   /** How the ask changes when the stage succeeds. Default: the client moves to the track's next stage. */
   apply?(header: z.infer<H>, ctx: PlanContext): AskMeta;
+  /** Commit message after the ask id. Default: "<stage> (<client>)". */
+  label?(ctx: PlanContext): string;
 }
 
 export interface PlanContext {
@@ -163,12 +170,22 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
     const { abs, rel, exists } = relPaths(ctx);
     const c = abs.client(clientOf(ctx));
     const round = devRound(ctx);
+    // From round 2 on, the Developer also gets the reports that sent the work back: findings, not anyone's reasoning.
+    const previous =
+      round > 1
+        ? [c.review(round - 1, "reviewer-a"), c.review(round - 1, "reviewer-b"), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")]
+            .filter((p) => exists(p) && readVerdict(readFileSync(p, "utf8")) !== "pass")
+            .map(rel)
+        : [];
     return {
       // The fix track has no implementation detail: the Developer works from the tech note.
-      inputs: [...(exists(c.implementationDetail) ? [rel(c.implementationDetail)] : []), rel(abs.techNote)],
+      inputs: [...(exists(c.implementationDetail) ? [rel(c.implementationDetail)] : []), rel(abs.techNote), ...previous],
       primary: { path: rel(c.devReport(round)), template: "dev-report.md" },
       extraOutputs: [],
-      notes: [`This is round ${round}. The ${ctx.client} code is in ${codePath(ctx)}/: make your changes there.`],
+      notes: [
+        `This is round ${round}. The ${ctx.client} code is in ${codePath(ctx)}/: make your changes there.`,
+        ...(previous.length ? [`Fix every blocking finding in: ${previous.join(", ")}`] : []),
+      ],
       commitPaths: [rel(abs.dir), codePath(ctx)],
     };
   },
@@ -181,12 +198,95 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
     const client = clientOf(ctx);
     return {
       ...ctx.meta,
-      clients: { ...ctx.meta.clients, [client]: { stage: nextStage(ctx.meta, "implementation"), round: devRound(ctx), blocked: false } },
+      clients: { ...ctx.meta.clients, [client]: { ...ctx.meta.clients[client]!, stage: nextStage(ctx.meta, "implementation"), round: devRound(ctx), blocked: false } },
     };
   },
+  label: (ctx) => `implementation round ${devRound(ctx)} (${ctx.client})`,
 };
 
-/** Stages the engine can run so far. Review and QA arrive with the loops. */
+/** Inputs every checker gets: the spec, never the Developer's report. */
+function specInputs(ctx: PlanContext): string[] {
+  const { abs, rel, exists } = relPaths(ctx);
+  const c = abs.client(clientOf(ctx));
+  return [rel(abs.techNote), ...[c.designDoc, c.implementationDetail].filter(exists).map(rel)];
+}
+
+/** A reviewer reads the spec and the diff, and judges the code on its own. */
+export function reviewDef(reviewer: Reviewer): StageDef<typeof ReviewHeader> {
+  return {
+    stage: "review",
+    role: reviewer,
+    interactive: false,
+    perClient: true,
+    header: ReviewHeader,
+    plan(ctx) {
+      const { abs, rel } = relPaths(ctx);
+      const c = abs.client(clientOf(ctx));
+      const round = devRound(ctx);
+      return {
+        inputs: [...specInputs(ctx), rel(c.reviewDiff(round))],
+        primary: { path: rel(c.review(round, reviewer)), template: "review.md" },
+        extraOutputs: [],
+        notes: [
+          `Review round ${round} of the ${ctx.client} changes. The diff is in ${rel(c.reviewDiff(round))}; the code is in ${codePath(ctx)}/.`,
+          `Set reviewer: ${reviewer} and round: ${round} in the header. Do not change any code.`,
+        ],
+        commitPaths: [rel(abs.dir)],
+      };
+    },
+    verify(h, ctx) {
+      return h.round !== devRound(ctx) ? `the review says round ${h.round}, expected ${devRound(ctx)}` : h.reviewer !== reviewer ? `the review is signed ${h.reviewer}, expected ${reviewer}` : undefined;
+    },
+    apply: (_, ctx) => ctx.meta,
+    label: (ctx) => `review round ${devRound(ctx)} by ${reviewer} (${ctx.client})`,
+  };
+}
+
+/** QA tests the behaviour against the spec: automation writes regression tests, exploratory drives the app. */
+export function qaDef(kind: QaKind): StageDef<typeof QaHeader> {
+  return {
+    stage: "qa",
+    role: kind === "automation" ? "qa-automation" : "qa-exploratory",
+    interactive: false,
+    perClient: true,
+    header: QaHeader,
+    plan(ctx) {
+      const { abs, rel } = relPaths(ctx);
+      const c = abs.client(clientOf(ctx));
+      const round = devRound(ctx);
+      return {
+        inputs: specInputs(ctx),
+        primary: { path: rel(c.qa(round, kind)), template: "qa-report.md" },
+        extraOutputs: [],
+        notes: [
+          `QA round ${round} for the ${ctx.client} client, code in ${codePath(ctx)}/.`,
+          kind === "automation"
+            ? `Add or update automated tests there for the acceptance criteria, run the whole suite, and report.`
+            : `Run the app and test it by hand against the acceptance criteria and the design. Do not change any code.`,
+          `Set kind: ${kind} and round: ${round} in the header.`,
+        ],
+        commitPaths: [rel(abs.dir), codePath(ctx)],
+      };
+    },
+    verify(h, ctx) {
+      return h.round !== devRound(ctx) ? `the QA report says round ${h.round}, expected ${devRound(ctx)}` : h.kind !== kind ? `the QA report is for ${h.kind}, expected ${kind}` : undefined;
+    },
+    apply: (_, ctx) => ctx.meta,
+    label: (ctx) => `qa round ${devRound(ctx)} ${kind} (${ctx.client})`,
+  };
+}
+
+/** Which reviewers run for this ask, given the project's settings. */
+export function reviewersFor(meta: AskMeta, config: ProjectConfig): Reviewer[] {
+  const second = config.review.secondReviewer;
+  return second === "always" || (second === "full-track" && meta.track === "full") ? ["reviewer-a", "reviewer-b"] : ["reviewer-a"];
+}
+
+export function qaKindsFor(config: ProjectConfig): QaKind[] {
+  return config.qa.exploratory ? ["automation", "exploratory"] : ["automation"];
+}
+
+/** Single-role stages. Review and QA run several roles and loop back, so the engine handles them (see loops.ts). */
 export const STAGES: Partial<Record<Stage, StageDef>> = {
   intake: INTAKE,
   design: DESIGN,

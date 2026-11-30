@@ -2,10 +2,23 @@
   "toolkitVersion": "0.1.0",
   "name": "sample-app",
   "clients": {
-    "web": { "path": "web" },
-    "android": { "path": "android" }
+    "web": {
+      "path": "web"
+    },
+    "android": {
+      "path": "android"
+    }
   },
   "models": {
     "reviewer-a": "opus"
+  },
+  "loops": {
+    "maxRounds": 3
+  },
+  "review": {
+    "secondReviewer": "full-track"
+  },
+  "qa": {
+    "exploratory": false
   }
 }

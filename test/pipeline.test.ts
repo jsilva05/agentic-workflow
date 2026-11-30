@@ -82,18 +82,19 @@ describe("intake", () => {
 });
 
 describe("tracks", () => {
-  it("full: all designs first (you're at the keyboard), then each client's analysis and implementation, then review waits", async () => {
+  it("full: all designs first (you're at the keyboard), then each client's build, review and QA in turn", async () => {
     const runner = stub({ "tech-note.md": techNote("full", "[web, android]") });
     const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
 
     expect(steps(runner)).toEqual([
       "architect", "designer/web", "designer/android",
-      "analyst/web", "developer/web",
-      "analyst/android", "developer/android",
+      "analyst/web", "developer/web", "reviewer-a/web", "reviewer-b/web", "qa-automation/web",
+      "analyst/android", "developer/android", "reviewer-a/android", "reviewer-b/android", "qa-automation/android",
     ]);
-    expect(runner.runs.map((r) => r.interactive)).toEqual([true, true, true, false, false, false, false]);
-    expect(meta.clients.web).toEqual({ stage: "review", round: 1, blocked: false });
-    expect(stopped.android).toMatch(/waiting at review/);
+    expect(runner.runs.slice(0, 4).map((r) => r.interactive)).toEqual([true, true, true, false]);
+    expect(meta.clients.web).toMatchObject({ stage: "done", round: 1, blocked: false });
+    expect(stopped).toEqual({ web: "done", android: "done" });
+    expect(store.loadEvents("ASK-1").at(-1)?.type).toBe("ask.completed");
   });
 
   it("passes on only the previous deliverables, never more", async () => {
@@ -111,14 +112,14 @@ describe("tracks", () => {
   it("change: skips design", async () => {
     const runner = stub({ "tech-note.md": techNote("change") });
     await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner)).toEqual(["architect", "analyst/web", "developer/web"]);
+    expect(steps(runner)).toEqual(["architect", "analyst/web", "developer/web", "reviewer-a/web", "qa-automation/web"]);
     expect(runner.runs[1]!.inputs).not.toContain("asks/ASK-1/web/design/design.md");
   });
 
   it("fix: goes straight to the Developer, who works from the tech note", async () => {
     const runner = stub({ "tech-note.md": techNote("fix") });
     await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner)).toEqual(["architect", "developer/web"]);
+    expect(steps(runner)).toEqual(["architect", "developer/web", "reviewer-a/web", "qa-automation/web"]);
     expect(runner.runs[1]!.inputs).toEqual(["asks/ASK-1/tech-note.md"]);
   });
 
@@ -140,7 +141,7 @@ describe("blocking and resuming", () => {
     const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
     expect(stopped.web).toMatch(/blocked at analysis: .*expected "web"/);
     expect(meta.clients.web).toMatchObject({ stage: "analysis", blocked: true });
-    expect(meta.clients.android?.stage).toBe("review");
+    expect(meta.clients.android?.stage).toBe("done");
   });
 
   it("blocks when the Developer reports blocked, and resumes with run once fixed", async () => {
@@ -155,8 +156,8 @@ describe("blocking and resuming", () => {
 
     blocked = false;
     const second = await runAsk(store, runner, "ASK-1", { commit: false });
-    expect(second.meta.clients.web).toEqual({ stage: "review", round: 1, blocked: false });
-    expect(steps(runner)).toEqual(["architect", "developer/web", "developer/web"]);
+    expect(second.meta.clients.web).toMatchObject({ stage: "done", round: 1, blocked: false });
+    expect(steps(runner)).toEqual(["architect", "developer/web", "developer/web", "reviewer-a/web", "qa-automation/web"]);
   });
 
   it("re-runs intake when it was blocked", async () => {
@@ -186,10 +187,13 @@ describe("git", () => {
 
     await newAsk(store, runner, "x", { commit: true });
 
-    expect(git("log", "--format=%s").split("\n")).toEqual(["ASK-1: implementation (web)", "ASK-1: intake"]);
-    expect(git("show", "--name-only", "--format=")).toContain("web/app.js");
-    const last = store.loadEvents("ASK-1").at(-1);
-    expect(last?.type === "commit.created" && last.sha).toBe(git("rev-parse", "--short", "HEAD"));
+    expect(git("log", "--format=%s").split("\n")).toEqual([
+      "ASK-1: qa round 1 automation (web)",
+      "ASK-1: review round 1 by reviewer-a (web)",
+      "ASK-1: implementation round 1 (web)",
+      "ASK-1: intake",
+    ]);
+    expect(git("show", "--name-only", "--format=", "HEAD~2")).toContain("web/app.js");
   });
 });
 
@@ -220,7 +224,7 @@ describe("loadInstructions", () => {
   });
 
   it("fails for a role the toolkit has no instructions for", () => {
-    expect(() => loadInstructions(root, "reviewer-a", "web")).toThrow(/no instructions for role "reviewer-a"/);
+    expect(() => loadInstructions(root, "utility")).toThrow(/no instructions for role "utility"/);
   });
 });
 
