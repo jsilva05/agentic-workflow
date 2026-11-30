@@ -15,6 +15,7 @@ This repo is a **toolkit**: generic building blocks reused by every project. It 
 - `src/toolkit.ts` — facts about the toolkit itself (version, marketplace, available clients), read from package files
 - `src/formats/` — config, ask, event and deliverable-header schemas
 - `src/store.ts` — the only code that reads/writes a project's `.agentic/` and `asks/`
+- `src/pipeline/` — `stages.ts` (one definition per stage: role, inputs, deliverable, header schema) and `engine.ts` (runs stages, blocks on bad deliverables, advances clients)
 - `src/runner/` — runs one role in a fresh process: `claude.ts` (real), `stub.ts` (fake deliverables, for tests and trying the flow)
 - `src/roles.ts` — builds a role's instructions (toolkit layers + project overrides) and picks its model
 - `plugins/<plugin>/roles/<role>.md` — role instructions; `plugins/core/templates/` — deliverable templates

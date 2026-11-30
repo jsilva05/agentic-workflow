@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Commit the given paths if the project is a git repo. Returns the short sha,
@@ -11,6 +13,8 @@ export function commitPaths(cwd: string, paths: string[], message: string): stri
   } catch {
     return undefined;
   }
+  paths = paths.filter((p) => existsSync(join(cwd, p)));
+  if (paths.length === 0) return undefined;
   git("add", "--", ...paths);
   if (git("diff", "--cached", "--name-only", "--", ...paths) === "") return undefined;
   git("commit", "-m", message, "--", ...paths);

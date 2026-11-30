@@ -25,3 +25,33 @@ export function parseDeliverable<T extends z.ZodType>(text: string, header: T): 
   if (!parsed.success) throw new Error(`invalid header: ${z.prettifyError(parsed.error)}`);
   return { header: parsed.data, body: match[2] ?? "" };
 }
+
+/** Header of `<client>/design/design.md`, written by the Designer once the user approves. */
+export const DesignHeader = z.object({
+  client: ClientId,
+  /** Only an approved design moves the ask on. */
+  approved: z.literal(true),
+  /** Mockup files in the design folder, relative to it. */
+  mockups: z.array(z.string()).default([]),
+});
+export type DesignHeader = z.infer<typeof DesignHeader>;
+
+/** Header of `<client>/implementation-detail.md`, written by the Tech Analyst. */
+export const ImplementationDetailHeader = z.object({
+  client: ClientId,
+  /** Number of numbered steps in the plan. */
+  steps: z.number().int().min(1),
+});
+export type ImplementationDetailHeader = z.infer<typeof ImplementationDetailHeader>;
+
+/** Header of `<client>/dev/round-N.md`, written by the Developer after each round. */
+export const DevReportHeader = z.object({
+  client: ClientId,
+  round: z.number().int().min(1),
+  status: z.enum(["done", "blocked"]),
+  /** Files changed, relative to the project root. */
+  filesChanged: z.array(z.string()).default([]),
+  /** Why the Developer could not finish; required when status is blocked. */
+  blockers: z.array(z.string()).default([]),
+});
+export type DevReportHeader = z.infer<typeof DevReportHeader>;

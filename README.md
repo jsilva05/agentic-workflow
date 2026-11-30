@@ -2,7 +2,7 @@
 
 An orchestrator that runs a team of Claude Code roles (Architect, Designer, Analyst, Developers, Reviewers, QA) on any project. Each role runs in a fresh Claude Code process and only sees the deliverables of earlier stages.
 
-> Status: step 3 of the build. Working commands: `init`, `new` (intake only), `status`, `validate`.
+> Status: step 4 of the build. Asks run through intake, design, analysis and implementation; review and QA come next. Working commands: `init`, `new`, `run`, `status`, `validate`.
 
 ## Pieces
 | Piece | Where |
@@ -24,6 +24,8 @@ orchestrator init --client web --client android=apps/android
 orchestrator new "Let users share a list by link"   # opens the Architect in Claude Code
 orchestrator status                                 # all asks
 orchestrator status ASK-1                           # one ask, with its history
+orchestrator run ASK-1                              # resume, retrying blocked stages
+orchestrator new "..." --stop-after intake          # stop after a given stage
 orchestrator new "..." --runner stub                # try the flow without Claude
 ```
 
@@ -41,8 +43,9 @@ my-app/
       decisions.md
       tech-note.md
       web/
-        design/
+        design/design.md + mockups
         implementation-detail.md
+        dev/round-1.md
         reviews/round-1-reviewer-a.md
         qa/round-1-automation.md
 ```

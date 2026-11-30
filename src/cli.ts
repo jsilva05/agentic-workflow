@@ -13,7 +13,7 @@ import {
   parseEventsJsonl,
 } from "./formats/index.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
-import { runNew, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
+import { runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -55,12 +55,23 @@ const withErrors =
 
 program
   .command("new")
-  .description("Start a new ask: the Architect asks you questions and writes the tech note")
+  .description("Start a new ask and take it as far as it can go, starting with the Architect")
   .argument("<request>", "what you want built, in your own words")
   .option("-C, --project <dir>", "project folder", ".")
   .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
-  .option("--no-commit", "don't commit the ask's files")
+  .option("--no-commit", "don't commit after each stage")
+  .option("--stop-after <stage>", "stop once this stage is done (intake, design, analysis, implementation)")
   .action(withErrors((request: string, flags: RunFlags) => runNew(request, flags)));
+
+program
+  .command("run")
+  .description("Resume an ask from where each client stopped (also retries blocked stages)")
+  .argument("<askId>", "e.g. ASK-3")
+  .option("-C, --project <dir>", "project folder", ".")
+  .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
+  .option("--no-commit", "don't commit after each stage")
+  .option("--stop-after <stage>", "stop once this stage is done")
+  .action(withErrors((askId: string, flags: RunFlags) => runRun(askId, flags)));
 program.command("iterate").argument("<askId>").argument("<change>").description("Reopen an ask with a change").action(notYet("step 5"));
 program
   .command("status")
