@@ -20,3 +20,29 @@ export function commitPaths(cwd: string, paths: string[], message: string): stri
   git("commit", "-m", message, "--", ...paths);
   return git("rev-parse", "--short", "HEAD");
 }
+
+function tryGit(cwd: string, args: string[]): string | undefined {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Short sha of HEAD, or undefined outside a repo or before the first commit. */
+export function headSha(cwd: string): string | undefined {
+  return tryGit(cwd, ["rev-parse", "--short", "HEAD"])?.trim() || undefined;
+}
+
+/**
+ * Everything that changed under `path` since `sha`: committed, staged, unstaged
+ * and new files. Undefined outside a repo.
+ */
+export function diffSince(cwd: string, sha: string, path: string): string | undefined {
+  // Mark untracked files as "intent to add" so the diff shows them, then undo that.
+  const untracked = (tryGit(cwd, ["ls-files", "--others", "--exclude-standard", "--", path]) ?? "").split("\n").filter(Boolean);
+  if (untracked.length) tryGit(cwd, ["add", "--intent-to-add", "--", ...untracked]);
+  const diff = tryGit(cwd, ["diff", sha, "--", path]);
+  if (untracked.length) tryGit(cwd, ["reset", "-q", "--", ...untracked]);
+  return diff;
+}

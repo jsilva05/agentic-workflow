@@ -25,6 +25,8 @@ export const ClientProgress = z.object({
   round: z.number().int().min(0),
   /** Set when a loop hit maxRounds or a stage failed: waiting on the user. */
   blocked: z.boolean(),
+  /** Commit before the first implementation round; reviewers see the diff from here. */
+  baseSha: z.string().regex(/^[0-9a-f]{7,40}$/).optional(),
 });
 export type ClientProgress = z.infer<typeof ClientProgress>;
 
@@ -55,6 +57,11 @@ export type AskMeta = z.infer<typeof AskMeta>;
 
 export const ASKS_DIR = "asks";
 
+export const Reviewer = z.enum(["reviewer-a", "reviewer-b"]);
+export type Reviewer = z.infer<typeof Reviewer>;
+export const QaKind = z.enum(["automation", "exploratory"]);
+export type QaKind = z.infer<typeof QaKind>;
+
 /**
  * Where every deliverable lives. Roles only ever read and write these paths,
  * which is what keeps each one on a clean slate.
@@ -75,10 +82,9 @@ export function askPaths(projectRoot: string, id: AskId) {
         designDoc: join(c, "design", "design.md"),
         devReport: (round: number) => join(c, "dev", `round-${round}.md`),
         implementationDetail: join(c, "implementation-detail.md"),
-        review: (round: number, reviewer: "reviewer-a" | "reviewer-b") =>
-          join(c, "reviews", `round-${round}-${reviewer}.md`),
-        qa: (round: number, kind: "automation" | "exploratory") =>
-          join(c, "qa", `round-${round}-${kind}.md`),
+        review: (round: number, reviewer: Reviewer) => join(c, "reviews", `round-${round}-${reviewer}.md`),
+        reviewDiff: (round: number) => join(c, "reviews", `round-${round}.diff`),
+        qa: (round: number, kind: QaKind) => join(c, "qa", `round-${round}-${kind}.md`),
       };
     },
   };

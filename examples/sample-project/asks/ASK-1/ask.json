@@ -3,8 +3,17 @@
   "title": "Share a list by link",
   "track": "full",
   "clients": {
-    "web": { "stage": "review", "round": 2, "blocked": false },
-    "android": { "stage": "analysis", "round": 0, "blocked": false }
+    "web": {
+      "stage": "review",
+      "round": 2,
+      "blocked": false,
+      "baseSha": "a1b2c3d"
+    },
+    "android": {
+      "stage": "analysis",
+      "round": 0,
+      "blocked": false
+    }
   },
   "iterations": [
     {

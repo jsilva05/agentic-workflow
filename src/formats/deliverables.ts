@@ -1,6 +1,6 @@
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { Track } from "./ask.js";
+import { QaKind, Reviewer, Track } from "./ask.js";
 import { ClientId } from "./config.js";
 
 /**
@@ -55,3 +55,40 @@ export const DevReportHeader = z.object({
   blockers: z.array(z.string()).default([]),
 });
 export type DevReportHeader = z.infer<typeof DevReportHeader>;
+
+/** Header of `<client>/reviews/round-N-reviewer-X.md`. */
+export const ReviewHeader = z
+  .object({
+    client: ClientId,
+    round: z.number().int().min(1),
+    reviewer: Reviewer,
+    verdict: z.enum(["pass", "changes_requested"]),
+    /** Findings the Developer must fix before the ask can move on. */
+    blocking: z.number().int().min(0),
+  })
+  .refine((h) => (h.verdict === "pass") === (h.blocking === 0), "verdict must be pass exactly when blocking is 0");
+export type ReviewHeader = z.infer<typeof ReviewHeader>;
+
+/** Header of `<client>/qa/round-N-<kind>.md`. */
+export const QaHeader = z
+  .object({
+    client: ClientId,
+    round: z.number().int().min(1),
+    kind: QaKind,
+    verdict: z.enum(["pass", "fail"]),
+    blocking: z.number().int().min(0),
+    /** Test files added or changed, relative to the project root (automation QA). */
+    testsAdded: z.array(z.string()).default([]),
+  })
+  .refine((h) => (h.verdict === "pass") === (h.blocking === 0), "verdict must be pass exactly when blocking is 0");
+export type QaHeader = z.infer<typeof QaHeader>;
+
+/** Read just the verdict of a review or QA report, or undefined if it's missing or unreadable. */
+export function readVerdict(text: string): "pass" | "fail" | undefined {
+  try {
+    const { header } = parseDeliverable(text, z.object({ verdict: z.string() }).loose());
+    return header.verdict === "pass" ? "pass" : "fail";
+  } catch {
+    return undefined;
+  }
+}

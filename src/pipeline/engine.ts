@@ -10,10 +10,11 @@ import {
   type RoleId,
   type Stage,
 } from "../formats/index.js";
-import { commitPaths } from "../git.js";
+import { commitPaths, headSha } from "../git.js";
 import { loadInstructions, loadTemplate, modelFor } from "../roles.js";
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
+import { runCheckRound } from "./loops.js";
 import { INTAKE, STAGES, nextStage, type PlanContext, type StageDef } from "./stages.js";
 
 export interface EngineOptions {
@@ -114,7 +115,7 @@ export async function runStage(
   const saved = store.saveAsk(updated);
 
   if (opts.commit) {
-    const label = `${meta.id}: ${def.stage}${client ? ` (${client})` : ""}`;
+    const label = `${meta.id}: ${def.label ? def.label(ctx) : `${def.stage}${client ? ` (${client})` : ""}`}`;
     const sha = commitPaths(store.root, plan.commitPaths, label);
     if (sha) store.appendEvent(meta.id, { type: "commit.created", sha, message: label });
   }
@@ -161,12 +162,32 @@ export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId
           stopped[client] = "done";
           break;
         }
-        const def = STAGES[progress.stage];
+        const stage = progress.stage;
+        if (stage === "review" || stage === "qa") {
+          if (interactiveOnly) break;
+          const r = await runCheckRound(store, runner, config, meta, client, stage, opts);
+          meta = r.meta;
+          if (r.stop) {
+            stopped[client] = r.stop;
+            break;
+          }
+          if (opts.stopAfter === stage) {
+            stopped[client] = `stopped after ${stage}`;
+            break;
+          }
+          continue;
+        }
+        const def = STAGES[stage];
         if (!def) {
-          stopped[client] = `waiting at ${progress.stage}: not supported by this version yet`;
+          stopped[client] = `waiting at ${stage}: not supported by this version yet`;
           break;
         }
         if (interactiveOnly && !def.interactive) break;
+        if (stage === "implementation" && !progress.baseSha) {
+          // Remember where the code was before the first round, so reviewers can see the whole change.
+          const sha = headSha(store.root);
+          if (sha) meta = store.saveAsk({ ...meta, clients: { ...meta.clients, [client]: { ...progress, baseSha: sha } } });
+        }
         const r = await runStage(store, runner, config, meta, def, client, opts);
         meta = r.meta;
         if (!r.ok) {
@@ -179,6 +200,9 @@ export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId
         }
       }
     }
+  }
+  if (Object.values(meta.clients).every((p) => p.stage === "done") && store.loadEvents(id).at(-1)?.type !== "ask.completed") {
+    store.appendEvent(id, { type: "ask.completed" });
   }
   return { meta, stopped };
 }

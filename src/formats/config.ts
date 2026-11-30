@@ -25,10 +25,22 @@ export const ProjectConfig = z.object({
   models: z.partialRecord(RoleId, Model).default({}),
   loops: z
     .object({
-      /** Rounds a dev⇄review or QA⇄dev loop may run before it escalates to the user. */
+      /** Developer rounds (each followed by review and QA) before the ask escalates to the user. */
       maxRounds: z.number().int().min(1).max(10).default(3),
     })
     .default({ maxRounds: 3 }),
+  review: z
+    .object({
+      /** When reviewer B runs besides reviewer A. Default keeps Pro usage down. */
+      secondReviewer: z.enum(["full-track", "always", "never"]).default("full-track"),
+    })
+    .default({ secondReviewer: "full-track" }),
+  qa: z
+    .object({
+      /** Exploratory QA drives the running app; off by default on Pro (you can do it yourself). */
+      exploratory: z.boolean().default(false),
+    })
+    .default({ exploratory: false }),
 });
 export type ProjectConfig = z.infer<typeof ProjectConfig>;
 
