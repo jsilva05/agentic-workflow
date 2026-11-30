@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Orchestrator and roles for running a clean-slate team of Claude Code agents across projects",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jsilva05/agentic-workflow.git"
+  },
   "bin": {
     "orchestrator": "dist/cli.js"
   },

@@ -12,6 +12,7 @@ import {
   askPaths,
   parseEventsJsonl,
 } from "./formats/index.js";
+import { runInit, type InitFlags } from "./commands/init-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -25,7 +26,21 @@ const notYet = (step: string) => () => {
   process.exitCode = 1;
 };
 
-program.command("init").description("Set up .agentic/ in the current project").action(notYet("step 2"));
+program
+  .command("init")
+  .description("Set up .agentic/ and the role plugins in a project")
+  .argument("[projectRoot]", "project folder", ".")
+  .option("--name <name>", "project name (default: folder name)")
+  .option("--client <id[=path]>", "enable a client, optionally with its code folder (repeatable)", (v: string, acc: string[]) => [...acc, v], [] as string[])
+  .option("--force", "overwrite an existing .agentic/config.json")
+  .action(async (root: string, flags: InitFlags) => {
+    try {
+      await runInit(root, flags);
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  });
 program.command("new").argument("<request>").description("Start a new ask").action(notYet("step 3"));
 program.command("iterate").argument("<askId>").argument("<change>").description("Reopen an ask with a change").action(notYet("step 5"));
 program.command("status").argument("[askId]").description("Show where asks stand").action(notYet("step 3"));
@@ -63,4 +78,4 @@ program
     }
   });
 
-program.parse();
+await program.parseAsync();

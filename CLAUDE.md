@@ -9,7 +9,8 @@ This repo is a **toolkit**: generic building blocks reused by every project. It 
 - TypeScript, strict mode, ES modules. Validate anything read from disk with the zod schemas.
 
 ## Layout
-- `src/cli.ts` — the `orchestrator` CLI
+- `src/cli.ts` — the `orchestrator` CLI; one file per command in `src/commands/` (logic in `<cmd>.ts`, prompts and printing in `<cmd>-cli.ts`)
+- `src/toolkit.ts` — facts about the toolkit itself (version, marketplace, available clients), read from package files
 - `src/formats/` — config, ask and event schemas
 - `.claude-plugin/marketplace.json` + `plugins/<name>/` — role plugins (`core`, one per client)
 - `examples/sample-project/` — a fake project used by tests and dashboard development
