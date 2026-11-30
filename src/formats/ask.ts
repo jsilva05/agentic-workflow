@@ -44,7 +44,8 @@ export const Iteration = z.object({
 export const AskMeta = z.object({
   id: AskId,
   title: z.string().min(1),
-  track: Track,
+  /** null until the Architect (or the user) picks a track at intake. */
+  track: Track.nullable(),
   clients: z.record(ClientId, ClientProgress),
   iterations: z.array(Iteration).min(1),
   createdAt: z.iso.datetime(),

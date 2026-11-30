@@ -1,0 +1,31 @@
+import type { ClientId, Model, RoleId } from "../formats/index.js";
+
+/** Everything a role run needs. Paths are relative to the project root. */
+export interface RoleRun {
+  role: RoleId;
+  client?: ClientId;
+  model: Model;
+  /** Project root; the Claude Code process runs here. */
+  cwd: string;
+  /** The role's instructions (toolkit role + project overrides), appended to Claude Code's system prompt. */
+  instructions: string;
+  /** First message to the role: the task, which files to read and which to write. */
+  task: string;
+  /** Files the role must read. Nothing else from earlier stages is passed on. */
+  inputs: string[];
+  /** Files the role must write; checked after the run. */
+  outputs: string[];
+  /** Interactive roles talk to the user in the terminal; headless ones run with `claude -p`. */
+  interactive: boolean;
+}
+
+export interface RunResult {
+  /** Process exit code (0 = ok). The orchestrator still checks the outputs exist. */
+  exitCode: number;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
+/** Runs one role in a fresh process. Swappable so the pipeline can be tested without Claude. */
+export interface RoleRunner {
+  run(run: RoleRun): Promise<RunResult>;
+}
