@@ -72,6 +72,8 @@ export function askPaths(projectRoot: string, id: AskId) {
       return {
         dir: c,
         design: join(c, "design"),
+        designDoc: join(c, "design", "design.md"),
+        devReport: (round: number) => join(c, "dev", `round-${round}.md`),
         implementationDetail: join(c, "implementation-detail.md"),
         review: (round: number, reviewer: "reviewer-a" | "reviewer-b") =>
           join(c, "reviews", `round-${round}-${reviewer}.md`),

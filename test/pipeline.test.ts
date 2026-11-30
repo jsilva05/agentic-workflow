@@ -1,0 +1,238 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { initProject } from "../src/commands/init.js";
+import { newAsk, runAsk } from "../src/commands/new.js";
+import { detail, summary } from "../src/commands/status.js";
+import { TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
+import { loadInstructions } from "../src/roles.js";
+import { readUsage } from "../src/runner/claude.js";
+import { StubRunner, defaultContent } from "../src/runner/stub.js";
+import type { RoleRun } from "../src/runner/types.js";
+import { ProjectStore } from "../src/store.js";
+import { loadToolkit } from "../src/toolkit.js";
+
+let root: string;
+let store: ProjectStore;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "agentic-pipeline-"));
+  initProject(root, { name: "demo", clients: { web: "web", android: "apps/android" } }, loadToolkit());
+  store = new ProjectStore(root, () => new Date("2026-12-16T09:00:00.000Z"));
+});
+
+const doc = (header: string) => `---\n${header}\n---\n\n# Doc\n`;
+/** Stub that uses `overrides` for outputs whose path ends with a key, valid defaults otherwise. */
+const stub = (overrides: Record<string, (run: RoleRun) => string | undefined> = {}) =>
+  new StubRunner((run, out) => {
+    const key = Object.keys(overrides).find((k) => out.endsWith(k));
+    return key ? overrides[key]!(run) : defaultContent(run, out);
+  });
+const techNote = (track: string, clients = "[web]") => () => doc(`title: Share by link\ntrack: ${track}\nclients: ${clients}`);
+const steps = (r: StubRunner) => r.runs.map((x) => `${x.role}${x.client ? `/${x.client}` : ""}`);
+
+describe("intake", () => {
+  it("runs the Architect interactively with only the overview as input", async () => {
+    const runner = stub();
+    await newAsk(store, runner, "Share a list by link", { commit: false, stopAfter: "intake" });
+
+    const run = runner.runs[0]!;
+    expect(run).toMatchObject({ role: "architect", model: "opus", interactive: true, cwd: root });
+    expect(run.inputs).toEqual([".agentic/overview.md"]);
+    expect(run.outputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/decisions.md"]);
+    expect(run.task).toContain("Share a list by link");
+    expect(run.task).toContain("Clients in this project: web, android.");
+    expect(run.instructions).toContain("# Role: Architect");
+    expect(runner.runs).toHaveLength(1);
+  });
+
+  it("takes title, track and clients from the tech note", async () => {
+    const { meta } = await newAsk(store, stub({ "tech-note.md": techNote("change") }), "x", { commit: false, stopAfter: "intake" });
+    expect(meta).toMatchObject({ id: "ASK-1", title: "Share by link", track: "change" });
+    expect(meta.clients).toEqual({ web: { stage: "analysis", round: 0, blocked: false } });
+    expect(store.loadEvents("ASK-1").map((e) => e.type)).toEqual(["ask.created", "stage.started", "track.set", "stage.completed"]);
+  });
+
+  it("numbers asks one after another", async () => {
+    await newAsk(store, stub(), "first", { commit: false, stopAfter: "intake" });
+    const { meta } = await newAsk(store, stub(), "second", { commit: false, stopAfter: "intake" });
+    expect(meta.id).toBe("ASK-2");
+  });
+
+  it.each([
+    ["no tech note", () => undefined, /did not write/],
+    ["no header", () => "# just markdown", /missing YAML header/],
+    ["bad track", () => doc("title: X\ntrack: huge\nclients: [web]"), /track/],
+    ["unknown client", () => doc("title: X\ntrack: fix\nclients: [ios]"), /not in this project: ios/],
+  ])("blocks every client when the Architect leaves %s", async (_, content, error) => {
+    const { meta, stopped } = await newAsk(store, stub({ "tech-note.md": content }), "x", { commit: false });
+    expect(stopped.web).toMatch(error);
+    expect(Object.values(meta.clients).every((c) => c.blocked && c.stage === "intake")).toBe(true);
+    expect(store.loadEvents(meta.id).at(-1)?.type).toBe("stage.failed");
+  });
+
+  it("blocks instead of crashing when Claude Code can't be started", async () => {
+    const runner = { run: () => Promise.reject(new Error('"claude" not found')) };
+    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+    expect(stopped.web).toMatch(/not found/);
+    expect(meta.clients.web?.blocked).toBe(true);
+  });
+});
+
+describe("tracks", () => {
+  it("full: all designs first (you're at the keyboard), then each client's analysis and implementation, then review waits", async () => {
+    const runner = stub({ "tech-note.md": techNote("full", "[web, android]") });
+    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+
+    expect(steps(runner)).toEqual([
+      "architect", "designer/web", "designer/android",
+      "analyst/web", "developer/web",
+      "analyst/android", "developer/android",
+    ]);
+    expect(runner.runs.map((r) => r.interactive)).toEqual([true, true, true, false, false, false, false]);
+    expect(meta.clients.web).toEqual({ stage: "review", round: 1, blocked: false });
+    expect(stopped.android).toMatch(/waiting at review/);
+  });
+
+  it("passes on only the previous deliverables, never more", async () => {
+    const runner = stub({ "tech-note.md": techNote("full") });
+    await newAsk(store, runner, "x", { commit: false });
+    const [, designer, analyst, developer] = runner.runs; // tech note lists web only
+
+    expect(designer!.inputs).toEqual(["asks/ASK-1/tech-note.md", ".agentic/overview.md"]);
+    expect(analyst!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", ".agentic/overview.md"]);
+    expect(developer!.inputs).toEqual(["asks/ASK-1/web/implementation-detail.md", "asks/ASK-1/tech-note.md"]);
+    expect(developer!.outputs).toEqual(["asks/ASK-1/web/dev/round-1.md"]);
+    expect(developer!.task).toContain("The web code is in web/");
+  });
+
+  it("change: skips design", async () => {
+    const runner = stub({ "tech-note.md": techNote("change") });
+    await newAsk(store, runner, "x", { commit: false });
+    expect(steps(runner)).toEqual(["architect", "analyst/web", "developer/web"]);
+    expect(runner.runs[1]!.inputs).not.toContain("asks/ASK-1/web/design/design.md");
+  });
+
+  it("fix: goes straight to the Developer, who works from the tech note", async () => {
+    const runner = stub({ "tech-note.md": techNote("fix") });
+    await newAsk(store, runner, "x", { commit: false });
+    expect(steps(runner)).toEqual(["architect", "developer/web"]);
+    expect(runner.runs[1]!.inputs).toEqual(["asks/ASK-1/tech-note.md"]);
+  });
+
+  it("uses the project's model overrides", async () => {
+    const config = store.loadConfig();
+    writeFileSync(join(root, ".agentic/config.json"), JSON.stringify({ ...config, models: { developer: "opus" } }));
+    const runner = stub({ "tech-note.md": techNote("fix") });
+    await newAsk(store, runner, "x", { commit: false });
+    expect(runner.runs[1]).toMatchObject({ role: "developer", model: "opus" });
+  });
+});
+
+describe("blocking and resuming", () => {
+  it("blocks one client when its deliverable is for another client, and carries on with the rest", async () => {
+    const runner = stub({
+      "tech-note.md": techNote("change", "[web, android]"),
+      "web/implementation-detail.md": () => doc("client: android\nsteps: 2"),
+    });
+    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+    expect(stopped.web).toMatch(/blocked at analysis: .*expected "web"/);
+    expect(meta.clients.web).toMatchObject({ stage: "analysis", blocked: true });
+    expect(meta.clients.android?.stage).toBe("review");
+  });
+
+  it("blocks when the Developer reports blocked, and resumes with run once fixed", async () => {
+    let blocked = true;
+    const runner = stub({
+      "tech-note.md": techNote("fix"),
+      "dev/round-1.md": (run) =>
+        doc(`client: ${run.client}\nround: 1\nstatus: ${blocked ? "blocked" : "done"}\nblockers: [API key missing]`),
+    });
+    const first = await newAsk(store, runner, "x", { commit: false });
+    expect(first.stopped.web).toMatch(/Developer is blocked: API key missing/);
+
+    blocked = false;
+    const second = await runAsk(store, runner, "ASK-1", { commit: false });
+    expect(second.meta.clients.web).toEqual({ stage: "review", round: 1, blocked: false });
+    expect(steps(runner)).toEqual(["architect", "developer/web", "developer/web"]);
+  });
+
+  it("re-runs intake when it was blocked", async () => {
+    let written = false;
+    const runner = stub({ "tech-note.md": () => (written ? techNote("fix")() : undefined) });
+    await newAsk(store, runner, "x", { commit: false });
+    written = true;
+    const { meta } = await runAsk(store, runner, "ASK-1", { commit: false, stopAfter: "intake" });
+    expect(meta.track).toBe("fix");
+  });
+});
+
+describe("git", () => {
+  it("commits each stage, including the client's code after implementation", async () => {
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: root, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("config", "user.email", "t@t");
+    git("config", "user.name", "t");
+    const runner = stub({
+      "tech-note.md": techNote("fix"),
+      "dev/round-1.md": (run) => {
+        mkdirSync(join(root, "web"), { recursive: true });
+        writeFileSync(join(root, "web/app.js"), "// changed");
+        return doc(`client: ${run.client}\nround: 1\nstatus: done\nfilesChanged: [web/app.js]`);
+      },
+    });
+
+    await newAsk(store, runner, "x", { commit: true });
+
+    expect(git("log", "--format=%s").split("\n")).toEqual(["ASK-1: implementation (web)", "ASK-1: intake"]);
+    expect(git("show", "--name-only", "--format=")).toContain("web/app.js");
+    const last = store.loadEvents("ASK-1").at(-1);
+    expect(last?.type === "commit.created" && last.sha).toBe(git("rev-parse", "--short", "HEAD"));
+  });
+});
+
+describe("status", () => {
+  it("summarises asks and shows one ask's history", async () => {
+    expect(summary(store)).toMatch(/No asks yet/);
+    await newAsk(store, stub(), "Share a list by link", { commit: false, stopAfter: "intake" });
+
+    expect(summary(store)).toContain("ASK-1   full   Stub ask");
+    expect(summary(store)).toContain("web: design · android: design");
+    const d = detail(store, "ASK-1");
+    expect(d).toContain("intake started (architect, opus)");
+    expect(d).toContain("track set to full by architect");
+    expect(d).toContain("1200 tokens");
+  });
+});
+
+describe("loadInstructions", () => {
+  it("layers core, client, project and project-client rules in that order", () => {
+    mkdirSync(join(root, ".agentic/roles/web"), { recursive: true });
+    writeFileSync(join(root, ".agentic/roles/designer.md"), "Project rule");
+    writeFileSync(join(root, ".agentic/roles/web/designer.md"), "Web project rule");
+
+    const text = loadInstructions(root, "designer", "web");
+    const order = ["# Role: Designer", "Platform notes: web", "Project rule", "Web project rule"].map((s) => text.indexOf(s));
+    expect(order.every((n) => n >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("fails for a role the toolkit has no instructions for", () => {
+    expect(() => loadInstructions(root, "reviewer-a", "web")).toThrow(/no instructions for role "reviewer-a"/);
+  });
+});
+
+describe("helpers", () => {
+  it("parses a deliverable header", () => {
+    const { header, body } = parseDeliverable(doc("title: T\ntrack: fix\nclients: [web, ios]"), TechNoteHeader);
+    expect(header).toEqual({ title: "T", track: "fix", clients: ["web", "ios"] });
+    expect(body).toContain("# Doc");
+  });
+
+  it("reads usage from claude -p JSON output", () => {
+    expect(readUsage('{"result":"ok","usage":{"input_tokens":10,"output_tokens":5}}')).toEqual({ inputTokens: 10, outputTokens: 5 });
+    expect(readUsage("not json")).toBeUndefined();
+  });
+});

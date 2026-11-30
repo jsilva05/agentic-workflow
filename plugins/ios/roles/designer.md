@@ -1,0 +1,3 @@
+## Platform notes: iOS
+- Follow Apple's Human Interface Guidelines and the app's existing style. Mockups in HTML should imitate the iOS look at a phone width (~393px).
+- Cover swipe-back navigation, dark mode, and Dynamic Type.

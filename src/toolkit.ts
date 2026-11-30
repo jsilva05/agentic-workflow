@@ -21,6 +21,16 @@ const Marketplace = z.object({
   plugins: z.array(z.object({ name: z.string(), description: z.string().optional() })),
 });
 
+/**
+ * Anthropic plugins the roles build on. Enabled in every project by `init`,
+ * so each role's fresh session can use their skills (e.g. code-review,
+ * design-critique, accessibility-review, testing-strategy, webapp-testing).
+ */
+export const COMPANION_PLUGINS = [
+  { marketplace: "knowledge-work-plugins", repo: "anthropics/knowledge-work-plugins", plugins: ["design", "engineering"] },
+  { marketplace: "anthropic-agent-skills", repo: "anthropics/skills", plugins: ["example-skills"] },
+] as const;
+
 /** The plugin that holds the client-agnostic roles; every other plugin is a client. */
 export const CORE_PLUGIN = "core";
 

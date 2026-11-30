@@ -1,10 +1,11 @@
 import { resolve } from "node:path";
-import { AskId } from "../formats/index.js";
+import { AskId, INTERACTIVE_ROLES, Stage } from "../formats/index.js";
+import type { AdvanceResult, EngineOptions } from "../pipeline/engine.js";
 import { ClaudeRunner } from "../runner/claude.js";
 import { StubRunner } from "../runner/stub.js";
 import type { RoleRunner } from "../runner/types.js";
 import { ProjectStore } from "../store.js";
-import { newAsk } from "./new.js";
+import { newAsk, runAsk } from "./new.js";
 import { detail, summary } from "./status.js";
 
 export interface ProjectFlags {
@@ -14,6 +15,7 @@ export interface ProjectFlags {
 export interface RunFlags extends ProjectFlags {
   runner: "claude" | "stub";
   commit: boolean;
+  stopAfter?: string;
 }
 
 export function makeRunner(kind: RunFlags["runner"]): RoleRunner {
@@ -22,16 +24,37 @@ export function makeRunner(kind: RunFlags["runner"]): RoleRunner {
   throw new Error(`Unknown runner "${kind}". Use claude or stub.`);
 }
 
-export async function runNew(request: string, flags: RunFlags) {
-  const store = new ProjectStore(resolve(flags.project));
-  console.log("Starting the Architect. End the session when the tech note is written.\n");
-  const outcome = await newAsk(store, makeRunner(flags.runner), request, { commit: flags.commit });
+function engineOptions(flags: RunFlags): EngineOptions {
+  return {
+    commit: flags.commit,
+    ...(flags.stopAfter && { stopAfter: Stage.parse(flags.stopAfter) }),
+    onStage: (stage, role, client) => {
+      const who = client ? `${role} (${client})` : role;
+      const interactive = INTERACTIVE_ROLES.includes(role);
+      console.log(`\n▶ ${stage}: ${who}${interactive ? " — interactive, end the session when it's done" : " — running on its own"}`);
+    },
+  };
+}
+
+function report(store: ProjectStore, result: AdvanceResult) {
   console.log("");
-  if (!outcome.ok) {
-    console.error(`${outcome.meta.id} is blocked: ${outcome.error}`);
+  for (const [client, why] of Object.entries(result.stopped)) console.log(`${client}: ${why}`);
+  if (Object.values(result.stopped).some((w) => w.startsWith("blocked"))) {
+    console.log(`\nFix the cause, then resume with: orchestrator run ${result.meta.id}`);
     process.exitCode = 1;
   }
-  console.log(detail(store, outcome.meta.id));
+  console.log("");
+  console.log(detail(store, result.meta.id));
+}
+
+export async function runNew(request: string, flags: RunFlags) {
+  const store = new ProjectStore(resolve(flags.project));
+  report(store, await newAsk(store, makeRunner(flags.runner), request, engineOptions(flags)));
+}
+
+export async function runRun(askId: string, flags: RunFlags) {
+  const store = new ProjectStore(resolve(flags.project));
+  report(store, await runAsk(store, makeRunner(flags.runner), AskId.parse(askId.toUpperCase()), engineOptions(flags)));
 }
 
 export function runStatus(askId: string | undefined, flags: ProjectFlags) {

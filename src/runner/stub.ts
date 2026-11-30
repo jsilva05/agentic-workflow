@@ -5,7 +5,7 @@ import type { RoleRun, RoleRunner, RunResult } from "./types.js";
 /**
  * Pretends to be Claude: writes plausible deliverables so the orchestrator's
  * flow, loops and logging can be exercised without spending tokens.
- * Each output gets the content returned by `content`, or a generic placeholder.
+ * Each output gets the content returned by `content`, or a valid default.
  */
 export class StubRunner implements RoleRunner {
   readonly runs: RoleRun[] = [];
@@ -24,11 +24,17 @@ export class StubRunner implements RoleRunner {
   }
 }
 
-/** Default stub deliverables: a valid tech note listing every client in the task, placeholders otherwise. */
+const doc = (header: string, title: string) => `---\n${header}\n---\n\n# ${title}\n\nWritten by StubRunner.\n`;
+
+/** A valid deliverable for each known output, recognised by its path. */
 export function defaultContent(run: RoleRun, output: string): string {
   if (output.endsWith("tech-note.md")) {
     const clients = /Clients in this project: ([^\n.]+)/.exec(run.task)?.[1]?.split(", ") ?? ["web"];
-    return `---\ntitle: Stub ask\ntrack: full\nclients: [${clients.join(", ")}]\n---\n\n# Stub tech note\n\nWritten by StubRunner.\n`;
+    return doc(`title: Stub ask\ntrack: full\nclients: [${clients.join(", ")}]`, "Stub tech note");
   }
+  if (output.endsWith("design/design.md")) return doc(`client: ${run.client}\napproved: true\nmockups: []`, "Stub design");
+  if (output.endsWith("implementation-detail.md")) return doc(`client: ${run.client}\nsteps: 3`, "Stub implementation detail");
+  const devRound = /\/dev\/round-(\d+)\.md$/.exec(output)?.[1];
+  if (devRound) return doc(`client: ${run.client}\nround: ${devRound}\nstatus: done\nfilesChanged: []`, "Stub dev report");
   return `# ${output}\n\nWritten by StubRunner for role ${run.role}.\n`;
 }

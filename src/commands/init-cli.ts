@@ -9,6 +9,8 @@ export interface InitFlags {
   /** Repeated `--client web` or `--client web=apps/web` */
   client: string[];
   force?: boolean;
+  /** commander sets this to false with --no-companions */
+  companions: boolean;
 }
 
 /** Turn `["web", "android=apps/android"]` into `{ web: "web", android: "apps/android" }`. */
@@ -28,6 +30,7 @@ export async function runInit(dir: string, flags: InitFlags) {
     name: flags.name ?? basename(root),
     clients: parseClientFlags(flags.client),
     force: flags.force,
+    companions: flags.companions,
   };
 
   if (flags.client.length === 0) {
