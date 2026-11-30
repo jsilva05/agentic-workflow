@@ -1,0 +1,19 @@
+{
+  "name": "agentic-workflow",
+  "owner": { "name": "jsilva05" },
+  "metadata": {
+    "description": "Roles for the agentic-workflow orchestrator: a core plugin plus one plugin per client platform"
+  },
+  "plugins": [
+    {
+      "name": "core",
+      "source": "./plugins/core",
+      "description": "Client-agnostic roles (Architect) and deliverable templates"
+    },
+    {
+      "name": "web",
+      "source": "./plugins/web",
+      "description": "Web client roles: designer, analyst, developer, reviewers, QA"
+    }
+  ]
+}

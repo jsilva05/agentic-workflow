@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+/**
+ * Every role the orchestrator can run. Client-specific roles (designer, analyst,
+ * developer, reviewers, QA) are run once per enabled client.
+ */
+export const RoleId = z.enum([
+  "architect",
+  "designer",
+  "analyst",
+  "developer",
+  "reviewer-a",
+  "reviewer-b",
+  "qa-automation",
+  "qa-exploratory",
+  "utility",
+]);
+export type RoleId = z.infer<typeof RoleId>;
+
+/** Roles that talk to the user, so they run as interactive sessions. */
+export const INTERACTIVE_ROLES: readonly RoleId[] = ["architect", "designer"];
+
+/**
+ * A model is either a Claude Code alias ("opus", "sonnet", "haiku")
+ * or a full model id ("claude-sonnet-5-5").
+ */
+export const Model = z.union([
+  z.enum(["opus", "sonnet", "haiku"]),
+  z.string().regex(/^claude-[a-z0-9-]+$/, "must be an alias or a full claude-* model id"),
+]);
+export type Model = z.infer<typeof Model>;
+
+/** Defaults tuned for the Pro plan. Projects can override any of them in config. */
+export const DEFAULT_MODELS: Record<RoleId, Model> = {
+  architect: "opus",
+  designer: "sonnet",
+  analyst: "sonnet",
+  developer: "sonnet",
+  "reviewer-a": "sonnet",
+  "reviewer-b": "sonnet",
+  "qa-automation": "sonnet",
+  "qa-exploratory": "sonnet",
+  utility: "haiku",
+};

@@ -1,0 +1,19 @@
+{
+  "id": "ASK-1",
+  "title": "Share a list by link",
+  "track": "full",
+  "clients": {
+    "web": { "stage": "review", "round": 2, "blocked": false },
+    "android": { "stage": "analysis", "round": 0, "blocked": false }
+  },
+  "iterations": [
+    {
+      "n": 1,
+      "request": "Let users share a list with anyone via a link",
+      "fromStage": "intake",
+      "createdAt": "2026-12-16T09:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-12-16T09:00:00.000Z",
+  "updatedAt": "2026-12-16T11:42:00.000Z"
+}

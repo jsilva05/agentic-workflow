@@ -1,0 +1,91 @@
+import { join } from "node:path";
+import { z } from "zod";
+import { ClientId } from "./config.js";
+
+export const AskId = z.string().regex(/^ASK-\d+$/);
+export type AskId = z.infer<typeof AskId>;
+
+/** How much of the pipeline an ask goes through. Picked by the Architect, overridable by the user. */
+export const Track = z.enum(["full", "change", "fix"]);
+export type Track = z.infer<typeof Track>;
+
+/** Stages in pipeline order. Not every track uses every stage. */
+export const Stage = z.enum(["intake", "design", "analysis", "implementation", "review", "qa", "done"]);
+export type Stage = z.infer<typeof Stage>;
+
+export const TRACK_STAGES: Record<Track, readonly Stage[]> = {
+  full: ["intake", "design", "analysis", "implementation", "review", "qa", "done"],
+  change: ["intake", "analysis", "implementation", "review", "qa", "done"],
+  fix: ["intake", "implementation", "review", "qa", "done"],
+};
+
+export const ClientProgress = z.object({
+  stage: Stage,
+  /** Current round of the loop the client is in (review or QA); 0 when not in a loop. */
+  round: z.number().int().min(0),
+  /** Set when a loop hit maxRounds or a stage failed: waiting on the user. */
+  blocked: z.boolean(),
+});
+export type ClientProgress = z.infer<typeof ClientProgress>;
+
+export const Iteration = z.object({
+  /** 1 for the original ask, 2+ for each `orchestrator iterate`. */
+  n: z.number().int().min(1),
+  request: z.string().min(1),
+  /** Stage the iteration restarted from. */
+  fromStage: Stage,
+  createdAt: z.iso.datetime(),
+});
+
+/**
+ * `asks/ASK-N/ask.json`: the current state of one ask. The full history is in events.jsonl;
+ * this file is the snapshot the orchestrator resumes from.
+ */
+export const AskMeta = z.object({
+  id: AskId,
+  title: z.string().min(1),
+  track: Track,
+  clients: z.record(ClientId, ClientProgress),
+  iterations: z.array(Iteration).min(1),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type AskMeta = z.infer<typeof AskMeta>;
+
+export const ASKS_DIR = "asks";
+
+/**
+ * Where every deliverable lives. Roles only ever read and write these paths,
+ * which is what keeps each one on a clean slate.
+ */
+export function askPaths(projectRoot: string, id: AskId) {
+  const dir = join(projectRoot, ASKS_DIR, id);
+  return {
+    dir,
+    meta: join(dir, "ask.json"),
+    events: join(dir, "events.jsonl"),
+    decisions: join(dir, "decisions.md"),
+    techNote: join(dir, "tech-note.md"),
+    client(client: ClientId) {
+      const c = join(dir, client);
+      return {
+        dir: c,
+        design: join(c, "design"),
+        implementationDetail: join(c, "implementation-detail.md"),
+        review: (round: number, reviewer: "reviewer-a" | "reviewer-b") =>
+          join(c, "reviews", `round-${round}-${reviewer}.md`),
+        qa: (round: number, kind: "automation" | "exploratory") =>
+          join(c, "qa", `round-${round}-${kind}.md`),
+      };
+    },
+  };
+}
+
+/** Next free ask id given the ones that already exist. */
+export function nextAskId(existing: readonly string[]): AskId {
+  const max = existing
+    .map((id) => /^ASK-(\d+)$/.exec(id)?.[1])
+    .filter((n): n is string => n !== undefined)
+    .reduce((m, n) => Math.max(m, Number(n)), 0);
+  return `ASK-${max + 1}`;
+}

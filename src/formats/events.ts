@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { AskId, Stage, Track } from "./ask.js";
+import { ClientId } from "./config.js";
+import { Model, RoleId } from "./roles.js";
+
+/**
+ * One line of `asks/ASK-N/events.jsonl`. Append-only: the orchestrator never rewrites it.
+ * The dashboard rebuilds the whole history of an ask from these events.
+ */
+const base = {
+  ts: z.iso.datetime(),
+  askId: AskId,
+};
+
+/** Optional per-stage usage, from `claude -p --output-format json`. */
+const Usage = z.object({
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+});
+
+export const AgenticEvent = z.discriminatedUnion("type", [
+  z.object({ ...base, type: z.literal("ask.created"), title: z.string(), request: z.string() }),
+  z.object({ ...base, type: z.literal("ask.iterated"), iteration: z.number().int().min(2), request: z.string(), fromStage: Stage }),
+  z.object({ ...base, type: z.literal("track.set"), track: Track, by: z.enum(["architect", "user"]) }),
+  z.object({ ...base, type: z.literal("stage.started"), stage: Stage, role: RoleId, model: Model, client: ClientId.optional() }),
+  z.object({
+    ...base,
+    type: z.literal("stage.completed"),
+    stage: Stage,
+    role: RoleId,
+    client: ClientId.optional(),
+    /** Deliverable paths written, relative to the ask folder. */
+    deliverables: z.array(z.string()),
+    durationMs: z.number().int().min(0),
+    usage: Usage.optional(),
+  }),
+  z.object({ ...base, type: z.literal("stage.failed"), stage: Stage, role: RoleId, client: ClientId.optional(), error: z.string() }),
+  z.object({
+    ...base,
+    type: z.literal("loop.round"),
+    loop: z.enum(["review", "qa"]),
+    client: ClientId,
+    round: z.number().int().min(1),
+    verdict: z.enum(["pass", "changes_requested"]),
+    blockingFindings: z.number().int().min(0),
+  }),
+  z.object({ ...base, type: z.literal("loop.escalated"), loop: z.enum(["review", "qa"]), client: ClientId, rounds: z.number().int().min(1) }),
+  z.object({ ...base, type: z.literal("decision.recorded"), summary: z.string(), role: RoleId }),
+  z.object({ ...base, type: z.literal("commit.created"), sha: z.string().regex(/^[0-9a-f]{7,40}$/), message: z.string() }),
+  z.object({ ...base, type: z.literal("ask.completed") }),
+]);
+export type AgenticEvent = z.infer<typeof AgenticEvent>;
+export type EventType = AgenticEvent["type"];
+
+/** Parse an events.jsonl file. Reports the line number of the first bad line. */
+export function parseEventsJsonl(text: string): AgenticEvent[] {
+  return text
+    .split("\n")
+    .map((line, i) => ({ line: line.trim(), n: i + 1 }))
+    .filter(({ line }) => line.length > 0)
+    .map(({ line, n }) => {
+      const result = AgenticEvent.safeParse(JSON.parse(line));
+      if (!result.success) {
+        throw new Error(`events.jsonl line ${n}: ${z.prettifyError(result.error)}`);
+      }
+      return result.data;
+    });
+}
+
+export function serializeEvent(event: AgenticEvent): string {
+  return JSON.stringify(AgenticEvent.parse(event)) + "\n";
+}

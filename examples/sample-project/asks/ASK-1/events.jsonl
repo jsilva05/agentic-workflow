@@ -1,0 +1,8 @@
+{"ts":"2026-12-16T09:00:00.000Z","askId":"ASK-1","type":"ask.created","title":"Share a list by link","request":"Let users share a list with anyone via a link"}
+{"ts":"2026-12-16T09:00:05.000Z","askId":"ASK-1","type":"stage.started","stage":"intake","role":"architect","model":"opus"}
+{"ts":"2026-12-16T09:18:00.000Z","askId":"ASK-1","type":"track.set","track":"full","by":"architect"}
+{"ts":"2026-12-16T09:18:30.000Z","askId":"ASK-1","type":"decision.recorded","summary":"Links are read-only; editing needs an account","role":"architect"}
+{"ts":"2026-12-16T09:19:00.000Z","askId":"ASK-1","type":"stage.completed","stage":"intake","role":"architect","deliverables":["tech-note.md","decisions.md"],"durationMs":1135000}
+{"ts":"2026-12-16T09:19:10.000Z","askId":"ASK-1","type":"commit.created","sha":"a1b2c3d","message":"ASK-1: tech note"}
+{"ts":"2026-12-16T10:30:00.000Z","askId":"ASK-1","type":"stage.completed","stage":"implementation","role":"developer","client":"web","deliverables":[],"durationMs":900000,"usage":{"inputTokens":310000,"outputTokens":24000}}
+{"ts":"2026-12-16T10:55:00.000Z","askId":"ASK-1","type":"loop.round","loop":"review","client":"web","round":1,"verdict":"changes_requested","blockingFindings":2}
