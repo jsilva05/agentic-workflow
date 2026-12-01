@@ -46,13 +46,26 @@ export class ClaudeRunner implements RoleRunner {
   }
 }
 
-/** `claude -p --output-format json` prints one JSON object with a `usage` field. */
+/**
+ * `claude -p --output-format json` prints one JSON object with `usage` and `total_cost_usd`.
+ * Most input is cache reads and writes, so `input_tokens` alone undercounts by orders of magnitude.
+ */
 export function readUsage(stdout: string): RunResult["usage"] {
   try {
-    const u = (JSON.parse(stdout) as { usage?: { input_tokens?: number; output_tokens?: number } }).usage;
-    return u && typeof u.input_tokens === "number" && typeof u.output_tokens === "number"
-      ? { inputTokens: u.input_tokens, outputTokens: u.output_tokens }
-      : undefined;
+    const r = JSON.parse(stdout) as { total_cost_usd?: unknown; usage?: Record<string, unknown> };
+    const u = r.usage;
+    if (!u || typeof u.input_tokens !== "number" || typeof u.output_tokens !== "number") return undefined;
+    const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+    const cacheReadTokens = num(u.cache_read_input_tokens);
+    const cacheWriteTokens = num(u.cache_creation_input_tokens);
+    const costUsd = num(r.total_cost_usd);
+    return {
+      inputTokens: u.input_tokens,
+      outputTokens: u.output_tokens,
+      ...(cacheReadTokens !== undefined && { cacheReadTokens }),
+      ...(cacheWriteTokens !== undefined && { cacheWriteTokens }),
+      ...(costUsd !== undefined && { costUsd }),
+    };
   } catch {
     return undefined;
   }

@@ -24,6 +24,11 @@ export interface InitOptions {
 export interface InitResult {
   /** Paths relative to the project root, with what happened to each. */
   files: { path: string; action: "created" | "updated" | "kept" }[];
+  /**
+   * Plugins init enabled, as `plugin@marketplace`. Declaring them in settings.json
+   * does not install them; `claude plugin install` must still run for each.
+   */
+  plugins: string[];
 }
 
 /** Only the keys init touches; everything else in settings.json is preserved as-is. */
@@ -76,12 +81,13 @@ export function initProject(root: string, opts: InitOptions, toolkit: Toolkit): 
   write(join(ASKS_DIR, ".gitkeep"), "", false);
 
   const settingsPath = join(".claude", "settings.json");
-  write(settingsPath, mergeSettings(join(root, settingsPath), Object.keys(config.clients), toolkit, opts.companions ?? true), true);
+  const { content, plugins } = mergeSettings(join(root, settingsPath), Object.keys(config.clients), toolkit, opts.companions ?? true);
+  write(settingsPath, content, true);
 
-  return { files };
+  return { files, plugins };
 }
 
-function mergeSettings(path: string, clients: string[], toolkit: Toolkit, companions: boolean): string {
+function mergeSettings(path: string, clients: string[], toolkit: Toolkit, companions: boolean): { content: string; plugins: string[] } {
   let settings: z.infer<typeof ClaudeSettings> = {};
   if (existsSync(path)) {
     const parsed = ClaudeSettings.safeParse(JSON.parse(readFileSync(path, "utf8")));
@@ -93,11 +99,14 @@ function mergeSettings(path: string, clients: string[], toolkit: Toolkit, compan
     { marketplace: toolkit.marketplaceName, repo: toolkit.marketplaceRepo, plugins: [CORE_PLUGIN, ...clients] },
     ...(companions ? COMPANION_PLUGINS : []),
   ];
+  const enabled: string[] = [];
   for (const { marketplace, repo, plugins } of sources) {
+    const ids = plugins.map((p) => `${p}@${marketplace}`);
     settings.extraKnownMarketplaces = { ...settings.extraKnownMarketplaces, [marketplace]: { source: { source: "github", repo } } };
-    settings.enabledPlugins = { ...settings.enabledPlugins, ...Object.fromEntries(plugins.map((p) => [`${p}@${marketplace}`, true])) };
+    settings.enabledPlugins = { ...settings.enabledPlugins, ...Object.fromEntries(ids.map((id) => [id, true])) };
+    enabled.push(...ids);
   }
-  return JSON.stringify(settings, null, 2) + "\n";
+  return { content: JSON.stringify(settings, null, 2) + "\n", plugins: enabled };
 }
 
 const overviewTemplate = (name: string) => `# ${name}

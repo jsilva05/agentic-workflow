@@ -1,3 +1,4 @@
+import type { Usage } from "../formats/events.js";
 import type { ClientId, Model, RoleId } from "../formats/index.js";
 
 /** Everything a role run needs. Paths are relative to the project root. */
@@ -22,7 +23,7 @@ export interface RoleRun {
 export interface RunResult {
   /** Process exit code (0 = ok). The orchestrator still checks the outputs exist. */
   exitCode: number;
-  usage?: { inputTokens: number; outputTokens: number };
+  usage?: Usage;
 }
 
 /** Runs one role in a fresh process. Swappable so the pipeline can be tested without Claude. */

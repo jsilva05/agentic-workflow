@@ -14,9 +14,15 @@ const base = {
 
 /** Optional per-stage usage, from `claude -p --output-format json`. */
 const Usage = z.object({
+  /** Uncached input. Most of a role's input is cache reads and writes, counted apart. */
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
+  cacheReadTokens: z.number().int().min(0).optional(),
+  cacheWriteTokens: z.number().int().min(0).optional(),
+  /** Claude Code's own estimate; on a subscription this is not what you pay. */
+  costUsd: z.number().min(0).optional(),
 });
+export type Usage = z.infer<typeof Usage>;
 
 export const AgenticEvent = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("ask.created"), title: z.string(), request: z.string() }),
