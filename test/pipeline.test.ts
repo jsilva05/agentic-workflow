@@ -207,7 +207,7 @@ describe("status", () => {
     const d = detail(store, "ASK-1");
     expect(d).toContain("intake started (architect, opus)");
     expect(d).toContain("track set to full by architect");
-    expect(d).toContain("1200 tokens");
+    expect(d).toContain("1,200 tokens");
   });
 });
 
@@ -237,6 +237,9 @@ describe("helpers", () => {
 
   it("reads usage from claude -p JSON output", () => {
     expect(readUsage('{"result":"ok","usage":{"input_tokens":10,"output_tokens":5}}')).toEqual({ inputTokens: 10, outputTokens: 5 });
+    // Shape of a real `claude -p --output-format json` result (Claude Code 2.1).
+    const real = '{"total_cost_usd":0.0057,"usage":{"input_tokens":2,"output_tokens":4,"cache_creation_input_tokens":28631,"cache_read_input_tokens":0}}';
+    expect(readUsage(real)).toEqual({ inputTokens: 2, outputTokens: 4, cacheReadTokens: 0, cacheWriteTokens: 28631, costUsd: 0.0057 });
     expect(readUsage("not json")).toBeUndefined();
   });
 });

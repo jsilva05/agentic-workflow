@@ -1,4 +1,4 @@
-import type { AgenticEvent, AskId, AskMeta } from "../formats/index.js";
+import type { AgenticEvent, AskId, AskMeta, Usage } from "../formats/index.js";
 import type { ProjectStore } from "../store.js";
 
 /** One line per ask: id, track, title, where each client stands. */
@@ -42,7 +42,7 @@ function describe(e: AgenticEvent): string {
       case "ask.iterated": return `iteration ${e.iteration} from ${e.fromStage}: ${e.request}`;
       case "track.set": return `track set to ${e.track} by ${e.by}`;
       case "stage.started": return `${e.stage} started (${who(e.role, e.client)}, ${e.model})`;
-      case "stage.completed": return `${e.stage} done (${who(e.role, e.client)}) → ${e.deliverables.join(", ") || "no files"}${e.usage ? ` · ${e.usage.inputTokens + e.usage.outputTokens} tokens` : ""}`;
+      case "stage.completed": return `${e.stage} done (${who(e.role, e.client)}) → ${e.deliverables.join(", ") || "no files"}${e.usage ? ` · ${usageText(e.usage)}` : ""}`;
       case "stage.failed": return `${e.stage} FAILED (${who(e.role, e.client)}): ${e.error}`;
       case "loop.round": return `${e.loop} round ${e.round} (${e.client}): ${e.verdict}, ${e.blockingFindings} blocking`;
       case "loop.escalated": return `${e.loop} loop (${e.client}) stopped after ${e.rounds} rounds: needs you`;
@@ -52,4 +52,11 @@ function describe(e: AgenticEvent): string {
     }
   })();
   return `  ${t}  ${text}`;
+}
+
+/** Total tokens a role used, cached input included, plus Claude Code's cost estimate. */
+function usageText(u: Usage): string {
+  const total = u.inputTokens + u.outputTokens + (u.cacheReadTokens ?? 0) + (u.cacheWriteTokens ?? 0);
+  const cost = u.costUsd === undefined ? "" : ` (~$${u.costUsd.toFixed(2)})`;
+  return `${total.toLocaleString("en-US")} tokens${cost}`;
 }

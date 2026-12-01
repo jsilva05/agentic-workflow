@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { basename, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
@@ -11,6 +12,8 @@ export interface InitFlags {
   force?: boolean;
   /** commander sets this to false with --no-companions */
   companions: boolean;
+  /** commander sets this to false with --no-install */
+  install: boolean;
 }
 
 /** Turn `["web", "android=apps/android"]` into `{ web: "web", android: "apps/android" }`. */
@@ -38,9 +41,37 @@ export async function runInit(dir: string, flags: InitFlags) {
     opts = await ask(opts, toolkit.clients);
   }
 
-  const { files } = initProject(root, opts, toolkit);
+  const { files, plugins } = initProject(root, opts, toolkit);
   for (const f of files) console.log(`${f.action.padEnd(7)} ${f.path}`);
+
+  if (flags.install) {
+    const failed = installPlugins(root, plugins);
+    if (failed.length) {
+      process.exitCode = 1;
+      console.error(`\nCould not install: ${failed.join(", ")}. Retry with: claude plugin install <plugin> --scope project`);
+      return;
+    }
+  }
   console.log(`\nNext: describe the app in .agentic/overview.md (or let the Architect fill it on the first ask).`);
+}
+
+/**
+ * Enabling a plugin in .claude/settings.json does not install it; Claude Code only
+ * offers to do that in an interactive session, and headless roles never get the offer.
+ * Returns the plugins that failed to install.
+ */
+function installPlugins(root: string, plugins: string[]): string[] {
+  const bin = process.env.AGENTIC_CLAUDE_BIN ?? "claude";
+  const failed: string[] = [];
+  for (const plugin of plugins) {
+    console.log(`install ${plugin}`);
+    const r = spawnSync(bin, ["plugin", "install", plugin, "--scope", "project"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+    if (r.error && (r.error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(`"${bin}" not found. Install Claude Code, or pass --no-install and install the plugins later.`);
+    }
+    if (r.status !== 0) failed.push(plugin);
+  }
+  return failed;
 }
 
 async function ask(opts: InitOptions, available: string[]): Promise<InitOptions> {

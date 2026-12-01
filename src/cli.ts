@@ -35,6 +35,7 @@ program
   .option("--client <id[=path]>", "enable a client, optionally with its code folder (repeatable)", (v: string, acc: string[]) => [...acc, v], [] as string[])
   .option("--force", "overwrite an existing .agentic/config.json")
   .option("--no-companions", "don't enable Anthropic's design, engineering and example-skills plugins")
+  .option("--no-install", "only write .claude/settings.json; don't run `claude plugin install`")
   .action(async (root: string, flags: InitFlags) => {
     try {
       await runInit(root, flags);

@@ -43,8 +43,16 @@ describe("initProject", () => {
       JSON.stringify({ permissions: { allow: ["Bash(npm test)"] }, enabledPlugins: { "other@elsewhere": true } }),
     );
 
-    initProject(root, { name: "demo", clients: { web: "web" } }, toolkit);
+    const { plugins } = initProject(root, { name: "demo", clients: { web: "web" } }, toolkit);
 
+    // Only what init enabled gets installed, never plugins the project already had.
+    expect(plugins).toEqual([
+      "core@agentic-workflow",
+      "web@agentic-workflow",
+      "design@knowledge-work-plugins",
+      "engineering@knowledge-work-plugins",
+      "example-skills@anthropic-agent-skills",
+    ]);
     const settings = readJson(join(root, ".claude/settings.json"));
     expect(settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
     expect(settings.enabledPlugins).toEqual({

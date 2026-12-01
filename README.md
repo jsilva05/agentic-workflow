@@ -27,7 +27,7 @@ orchestrator init                         # interactive
 orchestrator init --client web --client android=apps/android
 ```
 
-`init` also enables Anthropic's `design` and `engineering` plugins and `example-skills`, which the roles use (code-review, design-critique, accessibility-review, ux-copy, design-handoff, system-design, testing-strategy, frontend-design, webapp-testing). Skip them with `--no-companions`. The first time Claude Code opens the project it asks you to trust and install these plugins.
+`init` also enables Anthropic's `design` and `engineering` plugins and `example-skills`, which the roles use (code-review, design-critique, accessibility-review, ux-copy, design-handoff, system-design, testing-strategy, frontend-design, webapp-testing). Skip them with `--no-companions`. `init` installs every plugin it enables with `claude plugin install --scope project`, because headless roles never get Claude Code's offer to install them. Pass `--no-install` to only write `.claude/settings.json`.
 
 ## Start an ask
 ```
