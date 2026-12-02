@@ -8,7 +8,7 @@ import { newAsk, runAsk } from "../src/commands/new.js";
 import { detail, summary } from "../src/commands/status.js";
 import { DevReportHeader, ProjectConfig, TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
 import { allowedToolsFor, loadInstructions } from "../src/roles.js";
-import { allowedToolsArgs, readUsage } from "../src/runner/claude.js";
+import { allowedToolsArgs, readSessionUsage, readUsage, transcriptPath } from "../src/runner/claude.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";
 import type { RoleRun } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
@@ -188,12 +188,16 @@ describe("git", () => {
     await newAsk(store, runner, "x", { commit: true });
 
     expect(git("log", "--format=%s").split("\n")).toEqual([
+      "ASK-1: history",
       "ASK-1: qa round 1 automation (web)",
       "ASK-1: review round 1 by reviewer-a (web)",
       "ASK-1: implementation round 1 (web)",
       "ASK-1: intake",
     ]);
-    expect(git("show", "--name-only", "--format=", "HEAD~2")).toContain("web/app.js");
+    expect(git("show", "--name-only", "--format=", "HEAD~3")).toContain("web/app.js");
+    // The whole history is committed: nothing is left behind in the ask folder.
+    expect(git("status", "--porcelain", "--", "asks/ASK-1")).toBe("");
+    expect(store.loadEvents("ASK-1").map((e) => e.type)).not.toContain("commit.created");
   });
 });
 
@@ -251,6 +255,10 @@ describe("allowed tools", () => {
       if (run.client) expect(run.allowedTools).toContain("Bash(npm test *)");
       else expect(run.allowedTools).toEqual([]);
     }
+    // ...and is recorded, so a refused command can be explained from the history.
+    const started = store.loadEvents("ASK-1").filter((e) => e.type === "stage.started");
+    expect(started.find((e) => e.role === "developer")).toMatchObject({ allowedTools: expect.arrayContaining(["Bash(npm test *)"]) });
+    expect(started.find((e) => e.role === "architect")).not.toHaveProperty("allowedTools");
   });
 
   it("passes each rule as its own --allowedTools argument", () => {
@@ -260,6 +268,52 @@ describe("allowed tools", () => {
       "--allowedTools",
       "Bash(node *)",
     ]);
+  });
+});
+
+describe("design mockups", () => {
+  const design = (mockups: string) => (run: RoleRun) => {
+    mkdirSync(join(root, "asks/ASK-1/web/design"), { recursive: true });
+    writeFileSync(join(root, "asks/ASK-1/web/design/share.html"), "<html></html>");
+    return doc(`client: ${run.client}\napproved: true\nmockups: ${mockups}`);
+  };
+
+  it("lists the mockups as deliverables of the design stage", async () => {
+    await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": design('["share.html"]') }), "x", {
+      commit: false,
+      stopAfter: "design",
+    });
+    const done = store.loadEvents("ASK-1").find((e) => e.type === "stage.completed" && e.stage === "design");
+    expect(done).toMatchObject({ deliverables: ["web/design/design.md", "web/design/share.html"] });
+  });
+
+  it("blocks a design that lists a mockup it didn't write", async () => {
+    const { stopped } = await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": design('["gone.html"]') }), "x", {
+      commit: false,
+    });
+    expect(stopped.web).toMatch(/mockups that don't exist: asks\/ASK-1\/web\/design\/gone.html/);
+  });
+});
+
+describe("interactive usage", () => {
+  it("finds a session's transcript the way Claude Code names it", () => {
+    expect(transcriptPath("/Users/me/my.app", "abc", "/cfg")).toBe("/cfg/projects/-Users-me-my-app/abc.jsonl");
+  });
+
+  it("reads the last cost-state of a transcript, summed over models", () => {
+    const file = join(root, "session.jsonl");
+    const state = (cost: number, out: number) =>
+      JSON.stringify({
+        type: "cost-state",
+        totalCostUSD: cost,
+        modelUsage: {
+          "claude-opus-5-5": { inputTokens: 14, outputTokens: out, cacheReadInputTokens: 299940, cacheCreationInputTokens: 28814 },
+          "claude-haiku-5-5": { inputTokens: 1567, outputTokens: 20, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+        },
+      });
+    writeFileSync(file, [JSON.stringify({ type: "user" }), state(0.1, 10), state(0.431, 7013), '{"type":"cost-state", torn'].join("\n"));
+    expect(readSessionUsage(file)).toEqual({ inputTokens: 1581, outputTokens: 7033, cacheReadTokens: 299940, cacheWriteTokens: 28814, costUsd: 0.431 });
+    expect(readSessionUsage(join(root, "missing.jsonl"))).toBeUndefined();
   });
 });
 

@@ -48,6 +48,8 @@ export interface StageDef<H extends z.ZodType = z.ZodType> {
   verify?(header: z.infer<H>, ctx: PlanContext): string | undefined;
   /** How the ask changes when the stage succeeds. Default: the client moves to the track's next stage. */
   apply?(header: z.infer<H>, ctx: PlanContext): AskMeta;
+  /** Files the header names besides the primary deliverable, relative to the project root, e.g. mockups. */
+  extraDeliverables?(header: z.infer<H>, ctx: PlanContext): string[];
   /** Commit message after the ask id. Default: "<stage> (<client>)". */
   label?(ctx: PlanContext): string;
 }
@@ -138,6 +140,14 @@ export const DESIGN: StageDef<typeof DesignHeader> = {
       notes: [`Put mockups in ${rel(c.design)}/.`, `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`],
       commitPaths: [rel(abs.dir)],
     };
+  },
+  verify(header, ctx) {
+    const missing = DESIGN.extraDeliverables!(header, ctx).filter((p) => !existsSync(join(ctx.root, p)));
+    return missing.length ? `design.md lists mockups that don't exist: ${missing.join(", ")}` : undefined;
+  },
+  extraDeliverables(header, ctx) {
+    const { abs, rel } = relPaths(ctx);
+    return header.mockups.map((m) => rel(join(abs.client(clientOf(ctx)).design, m)));
   },
 };
 
