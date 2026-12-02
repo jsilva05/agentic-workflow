@@ -53,6 +53,8 @@ export async function runInit(dir: string, flags: InitFlags) {
     }
   }
   console.log(`\nNext: describe the app in .agentic/overview.md (or let the Architect fill it on the first ask).`);
+  // Headless roles (`claude -p`) never ask; only the first interactive session does.
+  console.log(`The first Architect session asks you to trust this folder; answering no ends the session.`);
 }
 
 /**

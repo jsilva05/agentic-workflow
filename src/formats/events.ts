@@ -28,7 +28,16 @@ export const AgenticEvent = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("ask.created"), title: z.string(), request: z.string() }),
   z.object({ ...base, type: z.literal("ask.iterated"), iteration: z.number().int().min(2), request: z.string(), fromStage: Stage }),
   z.object({ ...base, type: z.literal("track.set"), track: Track, by: z.enum(["architect", "user"]) }),
-  z.object({ ...base, type: z.literal("stage.started"), stage: Stage, role: RoleId, model: Model, client: ClientId.optional() }),
+  z.object({
+    ...base,
+    type: z.literal("stage.started"),
+    stage: Stage,
+    role: RoleId,
+    model: Model,
+    client: ClientId.optional(),
+    /** Commands the role could run without approval, so a refused command can be explained later. */
+    allowedTools: z.array(z.string()).optional(),
+  }),
   z.object({
     ...base,
     type: z.literal("stage.completed"),
@@ -52,6 +61,7 @@ export const AgenticEvent = z.discriminatedUnion("type", [
   }),
   z.object({ ...base, type: z.literal("loop.escalated"), loop: z.enum(["review", "qa"]), client: ClientId, rounds: z.number().int().min(1) }),
   z.object({ ...base, type: z.literal("decision.recorded"), summary: z.string(), role: RoleId }),
+  /** No longer written (it always landed after its own commit); kept so older histories still parse. Read commits from git. */
   z.object({ ...base, type: z.literal("commit.created"), sha: z.string().regex(/^[0-9a-f]{7,40}$/), message: z.string() }),
   z.object({ ...base, type: z.literal("ask.completed") }),
 ]);

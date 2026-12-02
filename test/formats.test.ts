@@ -48,7 +48,7 @@ describe("AskMeta", () => {
 describe("events", () => {
   it("parses the sample events.jsonl", () => {
     const events = parseEventsJsonl(read(askPaths(sample, "ASK-1").events));
-    expect(events).toHaveLength(8);
+    expect(events).toHaveLength(7);
     expect(events.at(-1)?.type).toBe("loop.round");
   });
 

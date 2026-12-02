@@ -59,7 +59,8 @@ export async function runStage(
   };
 
   opts.onStage?.(def.stage, def.role, client);
-  store.appendEvent(meta.id, { type: "stage.started", ...base, model });
+  const allowedTools = allowedToolsFor(config, client);
+  store.appendEvent(meta.id, { type: "stage.started", ...base, model, ...(allowedTools.length > 0 && { allowedTools }) });
   const started = Date.now();
 
   let result: RunResult;
@@ -70,7 +71,7 @@ export async function runStage(
       cwd: store.root,
       interactive: def.interactive,
       instructions: loadInstructions(store.root, def.role, client),
-      allowedTools: allowedToolsFor(config, client),
+      allowedTools,
       inputs: plan.inputs,
       outputs: [plan.primary.path, ...plan.extraOutputs],
       ...(client && { client }),
@@ -103,7 +104,7 @@ export async function runStage(
   store.appendEvent(meta.id, {
     type: "stage.completed",
     ...base,
-    deliverables: [plan.primary.path, ...plan.extraOutputs]
+    deliverables: [plan.primary.path, ...plan.extraOutputs, ...(def.extraDeliverables?.(header, ctx) ?? [])]
       .filter((p) => existsSync(join(store.root, p)))
       .map((p) => relative(dir, join(store.root, p))),
     durationMs: Date.now() - started,
@@ -116,9 +117,9 @@ export async function runStage(
   const saved = store.saveAsk(updated);
 
   if (opts.commit) {
-    const label = `${meta.id}: ${def.label ? def.label(ctx) : `${def.stage}${client ? ` (${client})` : ""}`}`;
-    const sha = commitPaths(store.root, plan.commitPaths, label);
-    if (sha) store.appendEvent(meta.id, { type: "commit.created", sha, message: label });
+    // No commit.created event: it could only be written after its own commit, leaving
+    // events.jsonl dirty. Git keeps the commits; their messages start with the ask id.
+    commitPaths(store.root, plan.commitPaths, `${meta.id}: ${def.label ? def.label(ctx) : `${def.stage}${client ? ` (${client})` : ""}`}`);
   }
   return { meta: saved, ok: true };
 }
@@ -205,6 +206,8 @@ export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId
   if (Object.values(meta.clients).every((p) => p.stage === "done") && store.loadEvents(id).at(-1)?.type !== "ask.completed") {
     store.appendEvent(id, { type: "ask.completed" });
   }
+  // Loop verdicts, blocks and completion are written after the last stage's commit.
+  if (opts.commit) commitPaths(store.root, [relative(store.root, askPaths(store.root, id).dir)], `${id}: history`);
   return { meta, stopped };
 }
 
