@@ -1,0 +1,4 @@
+diff --git a/web/src/share/ShareDialog.tsx b/web/src/share/ShareDialog.tsx
+@@ -4,2 +4,3 @@
+       <CopyField value={link} />
++      <p className="muted">Expires on {formatDate(expiresAt)}</p>

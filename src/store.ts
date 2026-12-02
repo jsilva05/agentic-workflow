@@ -1,5 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, type Dirent } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import {
   AGENTIC_DIR,
@@ -72,6 +72,24 @@ export class ProjectStore {
   loadEvents(id: AskId): AgenticEvent[] {
     const path = askPaths(this.root, id).events;
     return existsSync(path) ? parseEventsJsonl(readFileSync(path, "utf8")) : [];
+  }
+
+  /** Every file in an ask's folder, relative to it, sorted. */
+  listAskFiles(id: AskId): string[] {
+    const dir = askPaths(this.root, id).dir;
+    if (!existsSync(dir)) return [];
+    return (readdirSync(dir, { recursive: true, withFileTypes: true }) as Dirent[])
+      .filter((d) => d.isFile())
+      .map((d) => relative(dir, join(d.parentPath, d.name)).split(sep).join("/"))
+      .sort();
+  }
+
+  /** A file in an ask's folder, by its path relative to it. Never anything outside the folder. */
+  readAskFile(id: AskId, path: string): Buffer {
+    const dir = resolve(askPaths(this.root, id).dir);
+    const abs = resolve(dir, path);
+    if (!abs.startsWith(dir + sep) || !existsSync(abs) || !statSync(abs).isFile()) throw new Error(`${id} has no file ${path}`);
+    return readFileSync(abs);
   }
 
   nowIso(): string {

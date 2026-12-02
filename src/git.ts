@@ -29,6 +29,28 @@ function tryGit(cwd: string, args: string[]): string | undefined {
   }
 }
 
+export interface Commit {
+  sha: string;
+  /** ISO date of the commit. */
+  date: string;
+  message: string;
+}
+
+/**
+ * The orchestrator's commits for one ask, newest first: their messages start with
+ * "<id>: " and they touch the ask's folder. Empty outside a repo.
+ */
+export function askCommits(cwd: string, id: string, askDir: string): Commit[] {
+  const out = tryGit(cwd, ["log", "--format=%h%x09%cI%x09%s", `--grep=^${id}: `, "--", askDir]) ?? "";
+  return out
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [sha = "", date = "", ...rest] = line.split("\t");
+      return { sha, date, message: rest.join("\t") };
+    });
+}
+
 /** Short sha of HEAD, or undefined outside a repo or before the first commit. */
 export function headSha(cwd: string): string | undefined {
   return tryGit(cwd, ["rev-parse", "--short", "HEAD"])?.trim() || undefined;

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share sheet (mockup)</title>
+<style>
+  body { margin: 0; font: 15px/1.5 Roboto, system-ui, sans-serif; background: #1f1f1f; display: grid; place-items: end center; min-height: 100vh; }
+  .sheet { background: #fff; width: 360px; border-radius: 16px 16px 0 0; padding: 12px 20px 24px; }
+  .handle { width: 32px; height: 4px; background: #ccc; border-radius: 2px; margin: 0 auto 16px; }
+  .link { background: #f1f3f4; border-radius: 8px; padding: 10px 12px; font-family: monospace; font-size: 13px; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .actions span { flex: 1; text-align: center; padding: 10px 0; border-radius: 20px; background: #e8f0fe; color: #174ea6; }
+  .revoke { color: #b3261e; margin-top: 14px; display: block; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="handle"></div>
+    <strong>Share “Groceries”</strong>
+    <p class="link">https://lists.example/share/k3Vx9…</p>
+    <div class="actions"><span>Copy</span><span>Share via…</span></div>
+    <span class="revoke">Revoke link</span>
+  </div>
+</body>
+</html>

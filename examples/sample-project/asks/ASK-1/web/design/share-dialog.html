@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share dialog (mockup)</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background: #e9ecef; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  .dialog { background: #fff; border-radius: 12px; padding: 24px; width: 380px; box-shadow: 0 10px 30px rgb(0 0 0 / .15); }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  .row { display: flex; gap: 8px; }
+  input { flex: 1; padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font: inherit; }
+  button { padding: 8px 14px; border-radius: 6px; border: 0; background: #1d4ed8; color: #fff; font: inherit; cursor: pointer; }
+  .muted { color: #6c757d; font-size: 13px; margin: 10px 0 16px; }
+  .danger { background: none; color: #b91c1c; padding: 0; }
+</style>
+</head>
+<body>
+  <div class="dialog" role="dialog" aria-labelledby="t">
+    <h2 id="t">Share “Groceries”</h2>
+    <div class="row"><input value="https://lists.example/share/k3Vx9…" readonly aria-label="Share link"><button>Copy link</button></div>
+    <p class="muted">Anyone with the link can view this list. Expires on 23 December 2026.</p>
+    <button class="danger">Revoke link</button>
+  </div>
+</body>
+</html>

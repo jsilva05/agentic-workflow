@@ -12,6 +12,7 @@ import {
   askPaths,
   parseEventsJsonl,
 } from "./formats/index.js";
+import { runDashboard, type DashboardFlags } from "./commands/dashboard-cli.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
 import { runIterate, runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
@@ -21,11 +22,6 @@ const program = new Command()
   .name("orchestrator")
   .description("Runs a clean-slate team of Claude Code roles on a project")
   .version(pkg.version);
-
-const notYet = (step: string) => () => {
-  console.error(`Not implemented yet (${step}).`);
-  process.exitCode = 1;
-};
 
 program
   .command("init")
@@ -90,7 +86,12 @@ program
   .argument("[askId]", "e.g. ASK-3")
   .option("-C, --project <dir>", "project folder", ".")
   .action(withErrors((askId: string | undefined, flags: ProjectFlags) => runStatus(askId, flags)));
-program.command("dashboard").description("Open the history dashboard").action(notYet("step 7"));
+program
+  .command("dashboard")
+  .description("Serve the history dashboard on localhost: asks, timelines, rounds, usage and deliverables")
+  .option("-C, --project <dir>", "project folder", ".")
+  .option("--port <port>", "port to listen on", "4317")
+  .action(withErrors((flags: DashboardFlags) => runDashboard(flags)));
 
 program
   .command("validate")
