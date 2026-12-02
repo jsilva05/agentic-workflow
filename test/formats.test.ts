@@ -4,9 +4,16 @@ import { describe, expect, it } from "vitest";
 import {
   AgenticEvent,
   AskMeta,
+  DesignHeader,
+  DevReportHeader,
+  ImplementationDetailHeader,
   ProjectConfig,
+  QaHeader,
+  ReviewHeader,
+  TechNoteHeader,
   askPaths,
   nextAskId,
+  parseDeliverable,
   parseEventsJsonl,
   serializeEvent,
 } from "../src/formats/index.js";
@@ -41,15 +48,34 @@ describe("ProjectConfig", () => {
 describe("AskMeta", () => {
   it("parses the sample ask", () => {
     const ask = AskMeta.parse(JSON.parse(read(askPaths(sample, "ASK-1").meta)));
-    expect(ask.clients.web?.round).toBe(2);
+    expect(ask.clients.web).toMatchObject({ round: 3, firstRound: 3 });
   });
 });
 
 describe("events", () => {
   it("parses the sample events.jsonl", () => {
     const events = parseEventsJsonl(read(askPaths(sample, "ASK-1").events));
-    expect(events).toHaveLength(7);
-    expect(events.at(-1)?.type).toBe("loop.round");
+    expect(events).toHaveLength(49);
+    expect(events.at(-1)?.type).toBe("stage.started");
+  });
+
+  it("lists only deliverables that exist in the sample, each with a valid header", () => {
+    const dir = askPaths(sample, "ASK-1").dir;
+    const schemaFor = (p: string) =>
+      p === "tech-note.md" ? TechNoteHeader
+      : p.endsWith("design/design.md") ? DesignHeader
+      : p.endsWith("implementation-detail.md") ? ImplementationDetailHeader
+      : p.includes("/dev/") ? DevReportHeader
+      : p.includes("/reviews/") ? ReviewHeader
+      : p.includes("/qa/") ? QaHeader
+      : undefined;
+    const listed = parseEventsJsonl(read(askPaths(sample, "ASK-1").events)).flatMap((e) => (e.type === "stage.completed" ? e.deliverables : []));
+    expect(listed.length).toBeGreaterThan(10);
+    for (const p of listed) {
+      const schema = schemaFor(p);
+      const text = read(join(dir, p));
+      if (schema) expect(() => parseDeliverable(text, schema), p).not.toThrow();
+    }
   });
 
   it("reports the line of a bad event", () => {

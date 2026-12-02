@@ -2,7 +2,7 @@
 
 An orchestrator that runs a team of Claude Code roles (Architect, Designer, Analyst, Developers, Reviewers, QA) on any project. Each role runs in a fresh Claude Code process and only sees the deliverables of earlier stages.
 
-> Status: step 6 of the build. Asks run end to end (intake, design, analysis, implementation, review and QA loops) and can be reopened with a change. Next: the dashboard. Working commands: `init`, `new`, `run`, `iterate`, `status`, `validate`.
+> Status: step 7 of the build. Asks run end to end (intake, design, analysis, implementation, review and QA loops), can be reopened with a change, and their history is browsable in a local dashboard. Commands: `init`, `new`, `run`, `iterate`, `status`, `dashboard`, `validate`.
 
 ## Pieces
 | Piece | Where |
@@ -42,6 +42,13 @@ orchestrator new "..." --stop-after intake          # stop after a given stage
 orchestrator new "..." --runner stub                # try the flow without Claude
 orchestrator iterate ASK-1 "Links expire after 7 days"   # reopen an ask with a change
 ```
+
+## Dashboard
+```
+orchestrator dashboard              # http://localhost:4317, updates while asks run
+orchestrator dashboard --port 5000 -C path/to/project
+```
+One page per ask: where each client stands, a timeline per iteration (every role run with its model, time, cost, deliverables and commit), review and QA rounds with each report's verdict, cost and tokens by stage, role and iteration, and every deliverable rendered in place (Markdown, diffs, HTML mockups in a sandbox). It only reads the project, listens on 127.0.0.1, and needs no build step. Try it on the sample: `npm run dev -- dashboard -C examples/sample-project`.
 
 `iterate` works on a finished ask or one in progress. The Architect updates the tech note in place and sets `restartFrom` per client: the earliest of design, analysis or implementation the change affects (a client never jumps ahead of where it is). Deliverables are updated in the same files, and rounds keep counting (round-3, round-4...), with `loops.maxRounds` applying per iteration. Reviewers see only the iteration's diff.
 

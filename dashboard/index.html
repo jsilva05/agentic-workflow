@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentic-workflow · dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f4f3f0; --surface-1: #fcfcfb; --surface-2: #eeede9; --border: #dedcd5;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #77756f;
+    --accent: #2a78d6; --series-1: #2a78d6;
+    --good: #0ca30c; --good-text: #006300; --warning: #fab219; --critical: #d03b3b; --critical-text: #b42323;
+    --diff-add: #e3f4e3; --diff-del: #fbe5e5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #121211; --surface-1: #1a1a19; --surface-2: #252523; --border: #3a3a37;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #96958c;
+      --accent: #3987e5; --series-1: #3987e5;
+      --good-text: #4cc94c; --critical-text: #ef7a7a;
+      --diff-add: #1d3320; --diff-del: #3a1f1f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, sans-serif; background: var(--surface-0); color: var(--text-primary); }
+  button { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  .app { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+  aside { border-right: 1px solid var(--border); background: var(--surface-1); padding: 16px 0; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  aside h1 { font-size: 15px; margin: 0 16px 2px; }
+  .live { margin: 0 16px 14px; color: var(--text-muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); display: inline-block; }
+  .live.off i { background: var(--critical); }
+  .ask-link { display: block; padding: 10px 16px; border-left: 3px solid transparent; text-decoration: none; color: inherit; }
+  .ask-link:hover { background: var(--surface-2); }
+  .ask-link.sel { border-left-color: var(--accent); background: var(--surface-2); }
+  .ask-link .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ask-link .m { color: var(--text-secondary); font-size: 12px; display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+  main { padding: 24px 32px 64px; min-width: 0; }
+  .empty { color: var(--text-muted); padding: 48px 0; }
+  .head h2 { margin: 0; font-size: 22px; }
+  .head .sub { color: var(--text-secondary); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); white-space: nowrap; }
+  .chip.good { color: var(--good-text); border-color: color-mix(in srgb, var(--good) 40%, var(--border)); }
+  .chip.bad { color: var(--critical-text); border-color: color-mix(in srgb, var(--critical) 40%, var(--border)); }
+  .chip.run { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+  .chip.warn { color: var(--text-primary); border-color: var(--warning); }
+  .clients { margin: 18px 0; display: grid; gap: 8px; }
+  .client { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; }
+  .client b { font-weight: 600; }
+  .steps { display: flex; gap: 4px; flex-wrap: wrap; }
+  .step { font-size: 12px; padding: 3px 10px; border-radius: 6px; background: var(--surface-2); color: var(--text-muted); }
+  .step.past { color: var(--text-secondary); }
+  .step.now { background: var(--accent); color: #fff; font-weight: 600; }
+  .step.now.blocked { background: var(--critical); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0 22px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .k { color: var(--text-secondary); font-size: 12px; }
+  .tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tabs button { background: none; border: 0; padding: 8px 14px; cursor: pointer; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button.sel { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+  .iter { margin: 0 0 22px; }
+  .iter-head { padding: 10px 14px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+  .iter-head b { margin-right: 6px; }
+  .iter-head .req { color: var(--text-secondary); }
+  .rows { display: grid; }
+  .row { display: grid; grid-template-columns: 52px 18px 1fr auto; gap: 10px; padding: 7px 14px; align-items: start; border-bottom: 1px solid var(--surface-2); }
+  .row .time { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 12px; padding-top: 1px; }
+  .row .icon { text-align: center; }
+  .row .what b { font-weight: 600; }
+  .row .meta { color: var(--text-secondary); font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .row .files { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .row .err { color: var(--critical-text); font-size: 13px; margin-top: 2px; }
+  .row.note { color: var(--text-secondary); font-size: 13px; }
+  .file-btn { white-space: nowrap; border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 0 8px; font-size: 12px; cursor: pointer; font-family: var(--mono); }
+  .file-btn:hover { border-color: var(--accent); }
+  table.grid { border-collapse: collapse; width: 100%; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 18px; }
+  .grid th, .grid td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+  .grid th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-2); }
+  .grid td.num, .grid th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+  h3 { font-size: 15px; margin: 18px 0 10px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .chart { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .chart h4 { margin: 0 0 10px; font-size: 13px; }
+  .bar-row { display: grid; grid-template-columns: 110px 1fr 64px; gap: 8px; align-items: center; height: 26px; position: relative; }
+  .bar-row .lbl { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-row .track { height: 100%; display: flex; align-items: center; }
+  .bar-row .bar { height: 14px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar-row .val { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-row:hover .bar { filter: brightness(1.12); }
+  #tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / .15); display: none; z-index: 30; }
+  .tree { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 8px 0; }
+  .tree .dir { padding: 6px 16px 2px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  .tree button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 4px 16px 4px 28px; cursor: pointer; font-family: var(--mono); font-size: 13px; }
+  .tree button:hover { background: var(--surface-2); }
+  .viewer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 92vw); background: var(--surface-1); border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgb(0 0 0 / .12); display: flex; flex-direction: column; z-index: 20; }
+  .viewer header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .viewer header code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viewer header button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+  .viewer .body { overflow: auto; padding: 4px 24px 32px; flex: 1; }
+  .viewer iframe { border: 0; width: 100%; height: 100%; background: #fff; }
+  .yaml { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin: 16px 0 4px; white-space: pre-wrap; color: var(--text-secondary); }
+  .md h1 { font-size: 20px; } .md h2 { font-size: 16px; margin-top: 22px; } .md h3 { font-size: 14px; }
+  .md table { border-collapse: collapse; margin: 10px 0; } .md td, .md th { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .md code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+  .md pre { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; overflow: auto; } .md pre code { background: none; padding: 0; }
+  .md li.task { list-style: none; margin-left: -20px; }
+  .md blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--text-secondary); }
+  pre.diff { font-family: var(--mono); font-size: 12px; margin: 16px 0; } pre.diff span { display: block; padding: 0 6px; }
+  pre.diff .add { background: var(--diff-add); } pre.diff .del { background: var(--diff-del); } pre.diff .hunk { color: var(--text-muted); }
+  pre.plain { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; margin: 16px 0; }
+  @media (max-width: 800px) { .app { grid-template-columns: 1fr; } aside { position: static; height: auto; } main { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1 id="project">Dashboard</h1>
+    <div class="live" id="live"><i></i><span>connecting…</span></div>
+    <nav id="asks"></nav>
+  </aside>
+  <main id="main"><p class="empty">Loading…</p></main>
+</div>
+<div id="tip"></div>
+<script>
+"use strict";
+const TRACKS = { full: ["design", "analysis", "implementation", "review", "qa", "done"], change: ["analysis", "implementation", "review", "qa", "done"], fix: ["implementation", "review", "qa", "done"] };
+const state = { project: null, ask: null, askJson: "", projectJson: "", tab: "timeline", file: null };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const money = (n) => (n >= 10 ? `$${n.toFixed(1)}` : `$${n.toFixed(2)}`);
+const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const dur = (ms) => { if (ms == null) return ""; const s = Math.round(ms / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
+const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const day = (iso) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+const tokOf = (u) => (u ? u.inputTokens + u.outputTokens + (u.cacheReadTokens ?? 0) + (u.cacheWriteTokens ?? 0) : 0);
+const who = (r) => `${r.role}${r.client ? ` · ${r.client}` : ""}`;
+const currentId = () => decodeURIComponent(location.hash.slice(1)) || null;
+
+const STATUS = {
+  done: ["good", "✓", "done"], running: ["run", "●", "running"], blocked: ["bad", "!", "blocked"], waiting: ["", "‖", "waiting"],
+};
+const statusChip = (s) => { const [cls, icon, label] = STATUS[s] ?? ["", "", s]; return `<span class="chip ${cls}">${icon} ${label}</span>`; };
+const verdictChip = (v) =>
+  v === "pass" ? `<span class="chip good">✓ pass</span>` : v === "fail" || v === "changes_requested" ? `<span class="chip bad">✗ changes requested</span>` : `<span class="chip">${esc(v)}</span>`;
+
+async function getJson(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.text();
+}
+
+async function poll() {
+  const live = document.getElementById("live");
+  try {
+    const p = await getJson("/api/project");
+    if (p !== state.projectJson) { state.projectJson = p; state.project = JSON.parse(p); renderNav(); }
+    const id = currentId() ?? state.project.asks[0]?.id;
+    if (id && !currentId()) history.replaceState(null, "", `#${id}`);
+    if (id) {
+      const a = await getJson(`/api/asks/${encodeURIComponent(id)}`);
+      if (a !== state.askJson) { state.askJson = a; state.ask = JSON.parse(a); renderAsk(); }
+    } else {
+      document.getElementById("main").innerHTML = `<p class="empty">No asks yet. Start one with <code>orchestrator new "…"</code>.</p>`;
+    }
+    live.className = "live";
+    live.querySelector("span").textContent = `Live · updated ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    live.className = "live off";
+    live.querySelector("span").textContent = "Can't reach the orchestrator. Is it still running?";
+  }
+}
+
+function renderNav() {
+  const p = state.project;
+  document.getElementById("project").textContent = p.name;
+  document.title = `${p.name} · dashboard`;
+  document.getElementById("asks").innerHTML = p.asks
+    .map((a) => `<a class="ask-link${a.id === currentId() ? " sel" : ""}" href="#${esc(a.id)}">
+      <div class="t">${esc(a.id)} · ${esc(a.title)}</div>
+      <div class="m">${statusChip(a.status)}<span>${esc(a.track ?? "no track")}</span><span>it. ${a.iteration}</span><span>${money(a.costUsd)}</span></div></a>`)
+    .join("");
+}
+
+function renderAsk() {
+  const a = state.ask, s = a.summary;
+  const runs = a.runs;
+  const first = a.timeline[0]?.ts, last = a.timeline.at(-1)?.ts;
+  const clients = s.clients.map((c) => {
+    const stages = TRACKS[s.track] ?? [];
+    const now = stages.indexOf(c.stage);
+    return `<div class="client"><b>${esc(c.id)}</b><div class="steps">${stages
+      .map((st, i) => `<span class="step${i < now ? " past" : ""}${i === now ? ` now${c.blocked ? " blocked" : ""}` : ""}">${i < now ? "✓ " : ""}${esc(st)}${i === now && c.blocked ? " · blocked" : ""}</span>`)
+      .join("")}</div></div>`;
+  }).join("");
+  document.getElementById("main").innerHTML = `
+    <div class="head"><h2>${esc(s.id)} · ${esc(s.title)}</h2>
+      <div class="sub">${statusChip(s.status)}<span class="chip">${esc(s.track ?? "no track")} track</span><span class="chip">iteration ${s.iteration}</span><span>updated ${day(s.updatedAt)} ${time(s.updatedAt)}</span></div></div>
+    <div class="clients">${clients}</div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Cost (Claude Code's estimate)</div><div class="v">${money(a.usage.total.costUsd)}</div></div>
+      <div class="tile"><div class="k">Tokens</div><div class="v">${tokens(a.usage.total.tokens)}</div></div>
+      <div class="tile"><div class="k">Role runs</div><div class="v">${runs.length}</div></div>
+      <div class="tile"><div class="k">Review and QA rounds</div><div class="v">${a.rounds.length}</div></div>
+      <div class="tile" title="${first ? `First to last event: ${dur(Date.parse(last) - Date.parse(first))}` : ""}"><div class="k">Time in role runs</div><div class="v">${dur(runs.reduce((t, r) => t + (r.durationMs ?? 0), 0)) || "–"}</div></div>
+    </div>
+    <div class="tabs">${["timeline", "rounds", "usage", "files"].map((t) => `<button data-tab="${t}" class="${state.tab === t ? "sel" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
+    <div id="tab"></div>`;
+  renderTab();
+  renderNav();
+}
+
+function renderTab() {
+  const el = document.getElementById("tab");
+  if (!el) return;
+  el.innerHTML = { timeline, rounds, usage, files }[state.tab]();
+}
+
+const fileBtns = (paths) => paths.length ? `<div class="files">${paths.map((p) => `<button class="file-btn" data-file="${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "";
+
+function timeline() {
+  const a = state.ask;
+  const runByStart = new Map(a.runs.map((r) => [`${r.startedAt}|${r.role}|${r.client ?? ""}`, r]));
+  const byIter = new Map();
+  for (const e of a.timeline) { if (!byIter.has(e.iteration)) byIter.set(e.iteration, []); byIter.get(e.iteration).push(e); }
+  return [...byIter].map(([n, events]) => {
+    const it = a.iterations.find((i) => i.n === n);
+    const restart = it?.restartFrom ? Object.entries(it.restartFrom).map(([c, st]) => `${c} from ${st}`).join(", ") : "not planned yet";
+    const rows = events.map((e) => {
+      if (e.type === "stage.started") {
+        const r = runByStart.get(`${e.ts}|${e.role}|${e.client ?? ""}`);
+        if (!r) return "";
+        const icon = r.status === "done" ? `<span style="color:var(--good-text)">✓</span>` : r.status === "failed" ? `<span style="color:var(--critical-text)">✗</span>` : `<span style="color:var(--accent)">●</span>`;
+        const meta = [r.round ? `round ${r.round}` : "", r.model, r.durationMs != null ? dur(r.durationMs) : r.status === "open" ? "in progress" : "", r.usage?.costUsd != null ? money(r.usage.costUsd) : "", r.commit ? `<code>${esc(r.commit.sha)}</code>` : ""].filter(Boolean).join(" · ");
+        return `<div class="row"><span class="time">${time(r.startedAt)}</span><span class="icon">${icon}</span>
+          <div class="what"><b>${esc(r.stage)}</b> <span style="color:var(--text-secondary)">${esc(who(r))}</span>
+            ${r.error ? `<div class="err">${esc(r.error)}</div>` : ""}${fileBtns(r.deliverables)}</div>
+          <span class="meta">${meta}</span></div>`;
+      }
+      const note = {
+        "ask.created": () => `Ask created`,
+        "ask.iterated": () => `Reopened: ${esc(e.request)}`,
+        "track.set": () => `Track set to <b>${esc(e.track)}</b> by ${esc(e.by)}`,
+        "iteration.planned": () => `Planned: ${Object.entries(e.restartFrom).map(([c, st]) => `${esc(c)} restarts at <b>${esc(st)}</b>`).join(", ")}`,
+        "loop.round": () => `${esc(e.loop)} round ${e.round} (${esc(e.client)}): ${verdictChip(e.verdict)}${e.blockingFindings ? ` ${e.blockingFindings} blocking` : ""}`,
+        "loop.escalated": () => `<span class="chip warn">⚠ needs you</span> ${esc(e.loop)} loop (${esc(e.client)}) stopped after ${e.rounds} rounds`,
+        "decision.recorded": () => `Decision: ${esc(e.summary)}`,
+        "commit.created": () => `Commit <code>${esc(e.sha)}</code> ${esc(e.message)}`,
+        "ask.completed": () => `<span class="chip good">✓ completed</span>`,
+      }[e.type];
+      return note ? `<div class="row note"><span class="time">${time(e.ts)}</span><span class="icon">·</span><div>${note()}</div><span></span></div>` : "";
+    }).join("");
+    return `<section class="iter"><div class="iter-head"><b>Iteration ${n}</b><span class="req">${esc(it?.request ?? "")}</span>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${n > 1 ? `Restart: ${esc(restart)}` : `Started ${day(events[0].ts)} ${time(events[0].ts)}`}</div></div>
+      <div class="rows">${rows}</div></section>`;
+  }).join("");
+}
+
+function rounds() {
+  const a = state.ask;
+  if (!a.rounds.length) return `<p class="empty">No review or QA rounds yet.</p>`;
+  const clients = [...new Set(a.rounds.map((r) => r.client))];
+  return clients.map((c) => `<h3>${esc(c)}</h3><table class="grid"><thead><tr><th>Round</th><th>Loop</th><th>Iteration</th><th>Reports</th><th class="num">Blocking</th><th>Result</th></tr></thead><tbody>${a.rounds
+    .filter((r) => r.client === c)
+    .map((r) => `<tr><td>${r.round}</td><td>${esc(r.loop)}</td><td>${r.iteration}</td>
+      <td>${r.reports.map((p) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0">${verdictChip(p.verdict)} <button class="file-btn" data-file="${esc(p.path)}">${esc(p.role)}</button></div>`).join("")}</td>
+      <td class="num">${r.blockingFindings}</td><td>${verdictChip(r.verdict)}</td></tr>`)
+    .join("")}</tbody></table>`).join("");
+}
+
+function barChart(title, rows) {
+  const max = Math.max(...rows.map((r) => r.costUsd), 0.0001);
+  return `<div class="chart"><h4>${esc(title)}</h4>${rows
+    .map((r) => `<div class="bar-row" data-tip="${esc(`${r.label}: ${money(r.costUsd)} · ${tokens(r.tokens)} tokens · ${r.runs} run${r.runs === 1 ? "" : "s"}`)}">
+      <span class="lbl">${esc(r.label)}</span><span class="track"><span class="bar" style="width:${(r.costUsd / max) * 100}%"></span></span><span class="val">${money(r.costUsd)}</span></div>`)
+    .join("")}</div>`;
+}
+
+function usage() {
+  const a = state.ask, u = a.usage;
+  if (!u.total.runs) return `<p class="empty">No usage recorded yet.</p>`;
+  const sort = (xs) => [...xs].sort((x, y) => y.costUsd - x.costUsd);
+  const charts = `<div class="charts">
+    ${barChart("Cost by stage", sort(u.byStage).map((x) => ({ ...x, label: x.stage })))}
+    ${barChart("Cost by role", sort(u.byRole).map((x) => ({ ...x, label: x.role })))}
+    ${barChart("Cost by iteration", u.byIteration.map((x) => ({ ...x, label: `iteration ${x.iteration}` })))}</div>`;
+  const rows = a.runs.filter((r) => r.usage).map((r) => `<tr><td>${r.iteration}</td><td>${esc(r.stage)}${r.round ? ` r${r.round}` : ""}</td><td>${esc(who(r))}</td><td>${esc(r.model)}</td>
+    <td class="num">${tokens(r.usage.inputTokens)}</td><td class="num">${tokens(r.usage.cacheReadTokens ?? 0)}</td><td class="num">${tokens(r.usage.cacheWriteTokens ?? 0)}</td><td class="num">${tokens(r.usage.outputTokens)}</td>
+    <td class="num">${dur(r.durationMs)}</td><td class="num">${r.usage.costUsd != null ? money(r.usage.costUsd) : "–"}</td></tr>`).join("");
+  return `${charts}<h3>Per role run</h3><div class="table-wrap"><table class="grid"><thead><tr><th>It.</th><th>Stage</th><th>Role</th><th>Model</th><th class="num">Input</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Output</th><th class="num">Time</th><th class="num">Cost</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p style="color:var(--text-muted);font-size:12px">Costs are Claude Code's own estimates. On a subscription they show relative weight, not what you pay.</p>`;
+}
+
+function files() {
+  const a = state.ask;
+  const groups = new Map();
+  for (const f of a.files) { const dir = f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "ask"; if (!groups.has(dir)) groups.set(dir, []); groups.get(dir).push(f); }
+  const tree = `<div class="tree">${[...groups].map(([dir, fs]) => `<div class="dir">${esc(dir)}/</div>${fs.map((f) => `<button data-file="${esc(f)}">${esc(f.split("/").pop())}</button>`).join("")}`).join("")}</div>`;
+  const commits = a.commits.length
+    ? `<h3>Commits</h3><table class="grid"><thead><tr><th>Commit</th><th>When</th><th>Message</th></tr></thead><tbody>${a.commits.map((c) => `<tr><td><code>${esc(c.sha)}</code></td><td>${day(c.date)} ${time(c.date)}</td><td>${esc(c.message)}</td></tr>`).join("")}</tbody></table>`
+    : `<p style="color:var(--text-muted)">No commits for this ask (not a git repository, or run with --no-commit).</p>`;
+  return `${tree}${commits}`;
+}
+
+async function openFile(path) {
+  state.file = path;
+  const id = state.ask.summary.id;
+  let viewer = document.querySelector(".viewer");
+  if (!viewer) { viewer = document.createElement("div"); viewer.className = "viewer"; document.body.append(viewer); }
+  const raw = `/api/asks/${encodeURIComponent(id)}/raw?path=${encodeURIComponent(path)}`;
+  viewer.innerHTML = `<header><code>${esc(path)}</code><a href="${raw}" target="_blank" rel="noreferrer">Raw</a><button data-close>Close</button></header><div class="body">Loading…</div>`;
+  const body = viewer.querySelector(".body");
+  if (path.endsWith(".html")) {
+    body.style.padding = "0";
+    // The server sandboxes /raw with a CSP header (scripts run, no same-origin access).
+    body.innerHTML = `<iframe src="${raw}" title="${esc(path)}"></iframe>`;
+    return;
+  }
+  const f = JSON.parse(await getJson(`/api/asks/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`));
+  if (f.kind === "markdown") body.innerHTML = `${f.header ? `<div class="yaml">${esc(f.header)}</div>` : ""}<div class="md">${f.html}</div>`;
+  else if (path.endsWith(".diff")) body.innerHTML = `<pre class="diff">${f.text.split("\n").map((l) => `<span class="${l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l) || " "}</span>`).join("")}</pre>`;
+  else body.innerHTML = `<pre class="plain">${esc(f.text)}</pre>`;
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("[data-tab],[data-file],[data-close]");
+  if (!t) return;
+  ev.preventDefault();
+  if (t.dataset.tab) { state.tab = t.dataset.tab; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("sel", b.dataset.tab === state.tab)); renderTab(); }
+  else if (t.dataset.file) openFile(t.dataset.file);
+  else if ("close" in t.dataset) { document.querySelector(".viewer")?.remove(); state.file = null; }
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelector(".viewer")?.remove(); });
+const tip = document.getElementById("tip");
+document.addEventListener("mousemove", (ev) => {
+  const row = ev.target.closest("[data-tip]");
+  if (!row) { tip.style.display = "none"; return; }
+  tip.textContent = row.dataset.tip;
+  tip.style.display = "block";
+  tip.style.left = `${Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${ev.clientY + 14}px`;
+});
+window.addEventListener("hashchange", () => { state.askJson = ""; document.querySelector(".viewer")?.remove(); poll(); });
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+diff --git a/web/src/share/ShareDialog.tsx b/web/src/share/ShareDialog.tsx
+new file mode 100644
+--- /dev/null
++++ b/web/src/share/ShareDialog.tsx
+@@ -0,0 +1,6 @@
++export function ShareDialog({ link, onRevoke }: Props) {
++  return (
++    <Dialog title="Share">
++      <CopyField value={link} /> <Button onClick={onRevoke}>Revoke link</Button>
++    </Dialog>
++  );
++}

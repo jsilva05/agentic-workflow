@@ -4,25 +4,38 @@
   "track": "full",
   "clients": {
     "web": {
-      "stage": "review",
-      "round": 2,
+      "stage": "done",
+      "round": 3,
       "blocked": false,
-      "baseSha": "a1b2c3d"
+      "baseSha": "b4c5d6e",
+      "firstRound": 3
     },
     "android": {
-      "stage": "analysis",
-      "round": 0,
-      "blocked": false
+      "stage": "review",
+      "round": 1,
+      "blocked": false,
+      "baseSha": "a1b2c3d"
     }
   },
   "iterations": [
     {
       "n": 1,
       "request": "Let users share a list with anyone via a link",
-      "restartFrom": { "web": "design", "android": "design" },
+      "restartFrom": {
+        "web": "design",
+        "android": "design"
+      },
       "createdAt": "2026-12-16T09:00:00.000Z"
+    },
+    {
+      "n": 2,
+      "request": "Links expire after 7 days",
+      "restartFrom": {
+        "web": "implementation"
+      },
+      "createdAt": "2026-12-16T11:00:00.000Z"
     }
   ],
   "createdAt": "2026-12-16T09:00:00.000Z",
-  "updatedAt": "2026-12-16T11:42:00.000Z"
+  "updatedAt": "2026-12-16T11:36:06.000Z"
 }

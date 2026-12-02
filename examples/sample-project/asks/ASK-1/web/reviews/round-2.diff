@@ -1,0 +1,5 @@
+diff --git a/web/src/share/ShareDialog.tsx b/web/src/share/ShareDialog.tsx
+@@ -2,5 +2,6 @@
+-      <CopyField value={link} /> <Button onClick={onRevoke}>Revoke link</Button>
++      <CopyField value={link} />
++      <Button onClick={() => confirm("Revoke this link?") && onRevoke()}>Revoke link</Button>
