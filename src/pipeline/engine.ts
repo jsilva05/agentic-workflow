@@ -11,7 +11,7 @@ import {
   type Stage,
 } from "../formats/index.js";
 import { commitPaths, headSha } from "../git.js";
-import { loadInstructions, loadTemplate, modelFor } from "../roles.js";
+import { allowedToolsFor, loadInstructions, loadTemplate, modelFor } from "../roles.js";
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
 import { runCheckRound } from "./loops.js";
@@ -70,6 +70,7 @@ export async function runStage(
       cwd: store.root,
       interactive: def.interactive,
       instructions: loadInstructions(store.root, def.role, client),
+      allowedTools: allowedToolsFor(config, client),
       inputs: plan.inputs,
       outputs: [plan.primary.path, ...plan.extraOutputs],
       ...(client && { client }),

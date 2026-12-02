@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import type { RoleRun, RoleRunner, RunResult } from "./types.js";
+// Note: `-p <task>` comes first in headless args, so a trailing multi-value flag can't swallow it.
 
 /**
  * Runs each role as its own `claude` process: a fresh context every time,
@@ -14,7 +15,7 @@ export class ClaudeRunner implements RoleRunner {
 
   /** Hands the terminal to Claude Code; resolves when you end the session. */
   private interactive(run: RoleRun): Promise<RunResult> {
-    const args = ["--model", run.model, "--append-system-prompt", run.instructions, run.task];
+    const args = [...allowedToolsArgs(run), "--model", run.model, "--append-system-prompt", run.instructions, run.task];
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: "inherit" });
       child.on("error", (e) => reject(spawnError(e, this.bin)));
@@ -35,6 +36,7 @@ export class ClaudeRunner implements RoleRunner {
       "json",
       "--permission-mode",
       "acceptEdits",
+      ...allowedToolsArgs(run),
     ];
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: ["ignore", "pipe", "inherit"] });
@@ -69,6 +71,14 @@ export function readUsage(stdout: string): RunResult["usage"] {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * One `--allowedTools` per rule: rules contain spaces ("Bash(npm run *)"), and the flag
+ * takes several values, so each must be its own argument and never be last before the task.
+ */
+export function allowedToolsArgs(run: Pick<RoleRun, "allowedTools">): string[] {
+  return run.allowedTools.flatMap((rule) => ["--allowedTools", rule]);
 }
 
 function spawnError(e: Error & { code?: string }, bin: string): Error {

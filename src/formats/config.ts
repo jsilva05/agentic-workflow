@@ -8,6 +8,11 @@ export type ClientId = z.infer<typeof ClientId>;
 export const ClientConfig = z.object({
   /** Folder of this client's code, relative to the project root. */
   path: z.string().min(1),
+  /**
+   * Extra commands this client's roles may run without approval, added to the
+   * client plugin's own list, in Claude Code's permission rule syntax, e.g. "Bash(make *)".
+   */
+  allowedTools: z.array(z.string().min(1)).optional(),
 });
 
 /**

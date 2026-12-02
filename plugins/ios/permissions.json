@@ -1,0 +1,8 @@
+{
+  "allowedTools": [
+    "Bash(xcodebuild *)",
+    "Bash(xcrun simctl *)",
+    "Bash(swift build *)",
+    "Bash(swift test *)"
+  ]
+}

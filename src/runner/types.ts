@@ -10,6 +10,8 @@ export interface RoleRun {
   cwd: string;
   /** The role's instructions (toolkit role + project overrides), appended to Claude Code's system prompt. */
   instructions: string;
+  /** Claude Code permission rules the role may use without approval, e.g. "Bash(npm test *)". */
+  allowedTools: string[];
   /** First message to the role: the task, which files to read and which to write. */
   task: string;
   /** Files the role must read. Nothing else from earlier stages is passed on. */
