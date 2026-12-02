@@ -2,7 +2,7 @@
 
 An orchestrator that runs a team of Claude Code roles (Architect, Designer, Analyst, Developers, Reviewers, QA) on any project. Each role runs in a fresh Claude Code process and only sees the deliverables of earlier stages.
 
-> Status: step 5 of the build. Asks run end to end: intake, design, analysis, implementation, review and QA loops. Next: `iterate` and the dashboard. Working commands: `init`, `new`, `run`, `status`, `validate`.
+> Status: step 6 of the build. Asks run end to end (intake, design, analysis, implementation, review and QA loops) and can be reopened with a change. Next: the dashboard. Working commands: `init`, `new`, `run`, `iterate`, `status`, `validate`.
 
 ## Pieces
 | Piece | Where |
@@ -40,7 +40,10 @@ orchestrator status ASK-1                           # one ask, with its history
 orchestrator run ASK-1                              # resume, retrying blocked stages
 orchestrator new "..." --stop-after intake          # stop after a given stage
 orchestrator new "..." --runner stub                # try the flow without Claude
+orchestrator iterate ASK-1 "Links expire after 7 days"   # reopen an ask with a change
 ```
+
+`iterate` works on a finished ask or one in progress. The Architect updates the tech note in place and sets `restartFrom` per client: the earliest of design, analysis or implementation the change affects (a client never jumps ahead of where it is). Deliverables are updated in the same files, and rounds keep counting (round-3, round-4...), with `loops.maxRounds` applying per iteration. Reviewers see only the iteration's diff.
 
 ## In a project
 ```

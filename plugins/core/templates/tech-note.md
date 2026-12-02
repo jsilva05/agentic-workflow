@@ -2,6 +2,10 @@
 title: <short title, max 80 characters>
 track: <full | change | fix>
 clients: [<client ids this ask touches, e.g. web, android>]
+# Only when you update the note for a change to an existing ask (you'll be told the iteration):
+# for each client the change affects, the earliest stage it must redo: design, analysis or implementation.
+# restartFrom:
+#   web: "implementation"
 ---
 
 # <title>

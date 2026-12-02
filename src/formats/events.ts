@@ -26,7 +26,10 @@ export type Usage = z.infer<typeof Usage>;
 
 export const AgenticEvent = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("ask.created"), title: z.string(), request: z.string() }),
-  z.object({ ...base, type: z.literal("ask.iterated"), iteration: z.number().int().min(2), request: z.string(), fromStage: Stage }),
+  /** `orchestrator iterate`: the ask reopens with a change, and waits for the Architect. */
+  z.object({ ...base, type: z.literal("ask.iterated"), iteration: z.number().int().min(2), request: z.string() }),
+  /** The Architect has planned an iteration: where each client restarts. */
+  z.object({ ...base, type: z.literal("iteration.planned"), iteration: z.number().int().min(2), restartFrom: z.record(ClientId, Stage) }),
   z.object({ ...base, type: z.literal("track.set"), track: Track, by: z.enum(["architect", "user"]) }),
   z.object({
     ...base,
