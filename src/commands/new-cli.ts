@@ -5,6 +5,7 @@ import { ClaudeRunner } from "../runner/claude.js";
 import { StubRunner } from "../runner/stub.js";
 import type { RoleRunner } from "../runner/types.js";
 import { ProjectStore } from "../store.js";
+import { iterateAsk } from "./iterate.js";
 import { newAsk, runAsk } from "./new.js";
 import { detail, summary } from "./status.js";
 
@@ -55,6 +56,11 @@ export async function runNew(request: string, flags: RunFlags) {
 export async function runRun(askId: string, flags: RunFlags) {
   const store = new ProjectStore(resolve(flags.project));
   report(store, await runAsk(store, makeRunner(flags.runner), AskId.parse(askId.toUpperCase()), engineOptions(flags)));
+}
+
+export async function runIterate(askId: string, change: string, flags: RunFlags) {
+  const store = new ProjectStore(resolve(flags.project));
+  report(store, await iterateAsk(store, makeRunner(flags.runner), AskId.parse(askId.toUpperCase()), change, engineOptions(flags)));
 }
 
 export function runStatus(askId: string | undefined, flags: ProjectFlags) {

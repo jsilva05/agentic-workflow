@@ -11,7 +11,7 @@ export async function newAsk(store: ProjectStore, runner: RoleRunner, request: s
     title: provisionalTitle(request),
     track: null,
     clients: Object.fromEntries(Object.keys(config.clients).map((c) => [c, { stage: "intake", round: 0, blocked: false }])),
-    iterations: [{ n: 1, request, fromStage: "intake", createdAt: now }],
+    iterations: [{ n: 1, request, createdAt: now }],
     createdAt: now,
     updatedAt: now,
   }));

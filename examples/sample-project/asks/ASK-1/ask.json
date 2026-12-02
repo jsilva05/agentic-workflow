@@ -19,7 +19,7 @@
     {
       "n": 1,
       "request": "Let users share a list with anyone via a link",
-      "fromStage": "intake",
+      "restartFrom": { "web": "design", "android": "design" },
       "createdAt": "2026-12-16T09:00:00.000Z"
     }
   ],

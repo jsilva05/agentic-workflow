@@ -1,6 +1,6 @@
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { QaKind, Reviewer, Track } from "./ask.js";
+import { QaKind, RestartStage, Reviewer, Track } from "./ask.js";
 import { ClientId } from "./config.js";
 
 /**
@@ -14,6 +14,11 @@ export const TechNoteHeader = z.object({
   track: Track,
   /** Clients this ask touches. Others in the project are left out of the ask. */
   clients: z.array(ClientId).min(1),
+  /**
+   * Only when the Architect updates the note for a change (iteration 2+): the earliest
+   * stage each client must redo. A client missing here redoes everything after intake.
+   */
+  restartFrom: z.record(ClientId, RestartStage).optional(),
 });
 export type TechNoteHeader = z.infer<typeof TechNoteHeader>;
 

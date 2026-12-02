@@ -39,7 +39,8 @@ function describe(e: AgenticEvent): string {
   const text = (() => {
     switch (e.type) {
       case "ask.created": return `created: ${e.request}`;
-      case "ask.iterated": return `iteration ${e.iteration} from ${e.fromStage}: ${e.request}`;
+      case "ask.iterated": return `iteration ${e.iteration}: ${e.request}`;
+      case "iteration.planned": return `iteration ${e.iteration} restarts ${Object.entries(e.restartFrom).map(([c, s]) => `${c} at ${s}`).join(", ")}`;
       case "track.set": return `track set to ${e.track} by ${e.by}`;
       case "stage.started": return `${e.stage} started (${who(e.role, e.client)}, ${e.model})`;
       case "stage.completed": return `${e.stage} done (${who(e.role, e.client)}) → ${e.deliverables.join(", ") || "no files"}${e.usage ? ` · ${usageText(e.usage)}` : ""}`;

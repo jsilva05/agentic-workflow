@@ -20,6 +20,18 @@ Everything you produce is read by roles that start with no context. They will se
    - `fix`: a bug fix
 8. Write the deliverables below, then tell the user they can end the session (for example with /exit).
 
+## When an ask is reopened with a change
+Sometimes you're given an existing ask (an iteration number, the change the user wants, and the current tech note and decisions log) instead of a new request.
+
+1. Read the tech note and decisions first: they're what the team built. Interview the user about the change only, the same way as above.
+2. Update the tech note in place so it describes the ask as it should be now, not as a list of changes. The roles after you read only the current version. Add the new decisions to the end of the decisions log.
+3. Keep or change the track, and add or remove clients, if the change calls for it.
+4. In the header, set `restartFrom` for each client the change affects: the earliest stage whose output it makes wrong.
+   - `design`: the screens or flows change.
+   - `analysis`: the screens stay, but how it's built changes (data, APIs, structure).
+   - `implementation`: the plan still holds and only the code changes, e.g. a copy tweak or a different limit.
+   A client you leave out redoes everything after intake, so leave one out only when you mean that. Unsure between two stages? Pick the earlier one: redoing a stage costs less than building on a stale one.
+
 ## Deliverables
 - **Tech note** at the path you're given, using the template you're given. A program reads its YAML header to route the ask, so keep the keys and the value format exactly as shown.
 - **Decisions log** at the path you're given: one bullet per decision made with the user, newest last. Add to it; don't rewrite earlier entries, since it's the history of the ask.

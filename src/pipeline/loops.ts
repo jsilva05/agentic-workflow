@@ -67,14 +67,16 @@ export async function runCheckRound(
     return { meta };
   }
 
-  const escalate = round >= config.loops.maxRounds;
-  if (escalate) store.appendEvent(meta.id, { type: "loop.escalated", loop, client, rounds: round });
+  // Rounds keep counting across iterations; the limit applies per iteration.
+  const rounds = round - (progress.firstRound ?? 1) + 1;
+  const escalate = rounds >= config.loops.maxRounds;
+  if (escalate) store.appendEvent(meta.id, { type: "loop.escalated", loop, client, rounds });
   meta = store.saveAsk({
     ...meta,
     clients: { ...meta.clients, [client]: { ...progress, stage: "implementation", round: round + 1, blocked: escalate } },
   });
   return escalate
-    ? { meta, stop: `blocked: ${loop} still has ${blocking} blocking finding(s) after ${round} round(s). Read the reports, then "orchestrator run ${meta.id}" for one more round.` }
+    ? { meta, stop: `blocked: ${loop} still has ${blocking} blocking finding(s) after ${rounds} round(s). Read the reports, then "orchestrator run ${meta.id}" for one more round.` }
     : { meta };
 }
 

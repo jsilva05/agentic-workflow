@@ -15,7 +15,7 @@ import { allowedToolsFor, loadInstructions, loadTemplate, modelFor } from "../ro
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
 import { runCheckRound } from "./loops.js";
-import { INTAKE, STAGES, nextStage, type PlanContext, type StageDef } from "./stages.js";
+import { INTAKE, STAGES, currentIteration, needsIntake, nextStage, type PlanContext, type StageDef } from "./stages.js";
 
 export interface EngineOptions {
   commit: boolean;
@@ -115,6 +115,10 @@ export async function runStage(
     ? def.apply(header, ctx)
     : { ...meta, clients: { ...meta.clients, [client!]: { ...meta.clients[client!]!, stage: nextStage(meta, def.stage), blocked: false } } };
   const saved = store.saveAsk(updated);
+  const it = currentIteration(saved);
+  if (def === INTAKE && it.n > 1 && it.restartFrom) {
+    store.appendEvent(meta.id, { type: "iteration.planned", iteration: it.n, restartFrom: it.restartFrom });
+  }
 
   if (opts.commit) {
     // No commit.created event: it could only be written after its own commit, leaving
@@ -141,7 +145,7 @@ export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId
   const config = store.loadConfig();
   let meta = store.loadAsk(id);
 
-  if (meta.track === null) {
+  if (needsIntake(meta)) {
     const r = await runStage(store, runner, config, meta, INTAKE, undefined, opts);
     meta = r.meta;
     if (!r.ok) return { meta, stopped: Object.fromEntries(Object.keys(meta.clients).map((c) => [c, `blocked: ${r.error}`])) };

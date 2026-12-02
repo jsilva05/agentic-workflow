@@ -13,7 +13,7 @@ import {
   parseEventsJsonl,
 } from "./formats/index.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
-import { runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
+import { runIterate, runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -74,7 +74,16 @@ program
   .option("--no-commit", "don't commit after each stage")
   .option("--stop-after <stage>", "stop once this stage is done")
   .action(withErrors((askId: string, flags: RunFlags) => runRun(askId, flags)));
-program.command("iterate").argument("<askId>").argument("<change>").description("Reopen an ask with a change").action(notYet("step 5"));
+program
+  .command("iterate")
+  .description("Reopen an ask with a change: the Architect updates the tech note, then each client redoes what the change affects")
+  .argument("<askId>", "e.g. ASK-3")
+  .argument("<change>", "what should change, in your own words")
+  .option("-C, --project <dir>", "project folder", ".")
+  .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
+  .option("--no-commit", "don't commit after each stage")
+  .option("--stop-after <stage>", "stop once this stage is done")
+  .action(withErrors((askId: string, change: string, flags: RunFlags) => runIterate(askId, change, flags)));
 program
   .command("status")
   .description("Show where asks stand, or one ask's full history")

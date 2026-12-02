@@ -25,19 +25,32 @@ export const ClientProgress = z.object({
   round: z.number().int().min(0),
   /** Set when a loop hit maxRounds or a stage failed: waiting on the user. */
   blocked: z.boolean(),
-  /** Commit before the first implementation round; reviewers see the diff from here. */
+  /** Commit before the iteration's first implementation round; reviewers see the diff from here. */
   baseSha: z.string().regex(/^[0-9a-f]{7,40}$/).optional(),
+  /**
+   * First developer round of the current iteration. Rounds keep counting across
+   * iterations, so maxRounds counts from here. Absent means 1.
+   */
+  firstRound: z.number().int().min(1).optional(),
 });
 export type ClientProgress = z.infer<typeof ClientProgress>;
+
+/** Stages a client can restart from when an ask iterates: anything that changes the spec or the code. */
+export const RestartStage = z.enum(["design", "analysis", "implementation"]);
+export type RestartStage = z.infer<typeof RestartStage>;
 
 export const Iteration = z.object({
   /** 1 for the original ask, 2+ for each `orchestrator iterate`. */
   n: z.number().int().min(1),
   request: z.string().min(1),
-  /** Stage the iteration restarted from. */
-  fromStage: Stage,
+  /**
+   * Where each client restarted, set once the Architect has planned the iteration.
+   * Absent while the iteration still waits for its intake.
+   */
+  restartFrom: z.record(ClientId, Stage).optional(),
   createdAt: z.iso.datetime(),
 });
+export type Iteration = z.infer<typeof Iteration>;
 
 /**
  * `asks/ASK-N/ask.json`: the current state of one ask. The full history is in events.jsonl;

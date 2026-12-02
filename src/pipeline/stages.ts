@@ -19,7 +19,9 @@ import {
   type ClientId,
   type ProjectConfig,
   type RoleId,
-  type Stage,
+  Stage,
+  type Iteration,
+  type Track,
 } from "../formats/index.js";
 
 /** What a stage needs to run once, for one ask (and one client, for client stages). Paths are relative to the project root. */
@@ -91,6 +93,46 @@ export function nextStage(meta: AskMeta, stage: Stage): Stage {
   return stages[stages.indexOf(stage) + 1] ?? "done";
 }
 
+/** The iteration the ask is on. */
+export function currentIteration(meta: AskMeta): Iteration {
+  return meta.iterations.at(-1)!;
+}
+
+/** True while the ask waits for the Architect: a new ask, or an iteration not planned yet. */
+export function needsIntake(meta: AskMeta): boolean {
+  const it = currentIteration(meta);
+  return meta.track === null || (it.n > 1 && !it.restartFrom);
+}
+
+const stageIndex = (s: Stage) => Stage.options.indexOf(s);
+
+/** First stage of `track` at or after `stage` (e.g. design on the change track → analysis). */
+function onTrack(track: Track, stage: Stage): Stage {
+  return TRACK_STAGES[track].find((s) => s !== "intake" && stageIndex(s) >= stageIndex(stage)) ?? "done";
+}
+
+/**
+ * Where each client goes after an iteration's intake. A client restarts at the
+ * Architect's stage, or from the start if none is given, but never later than
+ * where it already is: a client mid-design still has to finish design. Rounds keep
+ * counting, and the diff base is cleared so reviewers see only this iteration's change.
+ */
+export function planIteration(meta: AskMeta, header: TechNoteHeader): { clients: AskMeta["clients"]; restartFrom: Record<string, Stage> } {
+  const first = onTrack(header.track, "design");
+  const clients: AskMeta["clients"] = { ...meta.clients };
+  const restartFrom: Record<string, Stage> = {};
+  for (const c of header.clients) {
+    const now = meta.clients[c];
+    const asked = onTrack(header.track, header.restartFrom?.[c] ?? first);
+    const stage = now && now.stage !== "intake" && stageIndex(now.stage) < stageIndex(asked) ? onTrack(header.track, now.stage) : asked;
+    // The next developer round: a client already sent back to implementation hasn't run its pending round yet.
+    const round = !now || now.round === 0 ? 0 : now.stage === "implementation" ? now.round : now.round + 1;
+    clients[c] = { stage, round, blocked: false, ...(round > 0 && { firstRound: round }) };
+    restartFrom[c] = stage;
+  }
+  return { clients, restartFrom };
+}
+
 export const INTAKE: StageDef<typeof TechNoteHeader> = {
   stage: "intake",
   role: "architect",
@@ -99,28 +141,55 @@ export const INTAKE: StageDef<typeof TechNoteHeader> = {
   header: TechNoteHeader,
   plan(ctx) {
     const { abs, rel, exists } = relPaths(ctx);
+    const it = currentIteration(ctx.meta);
+    const clients = `Clients in this project: ${Object.keys(ctx.config.clients).join(", ")}.`;
+    if (it.n === 1) {
+      return {
+        inputs: [OVERVIEW, ...(exists(abs.decisions) ? [rel(abs.decisions)] : [])],
+        primary: { path: rel(abs.techNote), template: "tech-note.md" },
+        extraOutputs: [rel(abs.decisions)],
+        notes: [
+          `Request from the user:`,
+          it.request,
+          ``,
+          clients,
+          `Also write ${rel(abs.decisions)}: the decisions made with the user, one bullet each.`,
+        ],
+        commitPaths: [rel(abs.dir), OVERVIEW],
+      };
+    }
+    const where = Object.entries(ctx.meta.clients).map(([c, p]) => `${c}: ${p.stage}`);
     return {
-      inputs: [OVERVIEW, ...(exists(abs.decisions) ? [rel(abs.decisions)] : [])],
+      inputs: [rel(abs.techNote), rel(abs.decisions), OVERVIEW],
       primary: { path: rel(abs.techNote), template: "tech-note.md" },
       extraOutputs: [rel(abs.decisions)],
       notes: [
-        `Request from the user:`,
-        ctx.meta.iterations.at(-1)!.request,
+        `This ask is being reopened (iteration ${it.n}). The change the user wants:`,
+        it.request,
         ``,
-        `Clients in this project: ${Object.keys(ctx.config.clients).join(", ")}.`,
-        `Also write ${rel(abs.decisions)}: the decisions made with the user, one bullet each.`,
+        `Update ${rel(abs.techNote)} in place so it describes the ask as it should be now, and add the new decisions to ${rel(abs.decisions)}.`,
+        `Where each client stands: ${where.join(", ")}. ${clients}`,
+        `In the header, set restartFrom for each client this change affects: the earliest of design, analysis or implementation that must be redone.`,
       ],
       commitPaths: [rel(abs.dir), OVERVIEW],
     };
   },
   verify(header, ctx) {
     const unknown = header.clients.filter((c) => !(c in ctx.config.clients));
-    return unknown.length ? `the tech note lists clients not in this project: ${unknown.join(", ")}` : undefined;
+    if (unknown.length) return `the tech note lists clients not in this project: ${unknown.join(", ")}`;
+    const stray = Object.keys(header.restartFrom ?? {}).filter((c) => !header.clients.includes(c));
+    return stray.length ? `restartFrom names clients the tech note doesn't list: ${stray.join(", ")}` : undefined;
   },
   apply(header, ctx) {
     const meta = { ...ctx.meta, title: header.title, track: header.track };
-    const next = nextStage(meta, "intake");
-    return { ...meta, clients: Object.fromEntries(header.clients.map((c) => [c, { stage: next, round: 0, blocked: false }])) };
+    const it = currentIteration(ctx.meta);
+    if (it.n === 1) {
+      const next = nextStage(meta, "intake");
+      const clients = Object.fromEntries(header.clients.map((c) => [c, { stage: next, round: 0, blocked: false }]));
+      return { ...meta, clients, iterations: [{ ...it, restartFrom: Object.fromEntries(header.clients.map((c) => [c, next])) }] };
+    }
+    const { clients, restartFrom } = planIteration(meta, header);
+    return { ...meta, clients, iterations: [...meta.iterations.slice(0, -1), { ...it, restartFrom }] };
   },
 };
 
@@ -133,11 +202,12 @@ export const DESIGN: StageDef<typeof DesignHeader> = {
   plan(ctx) {
     const { abs, rel } = relPaths(ctx);
     const c = abs.client(clientOf(ctx));
+    const update = updateInPlace(ctx, c.designDoc);
     return {
-      inputs: [rel(abs.techNote), OVERVIEW],
+      inputs: [rel(abs.techNote), OVERVIEW, ...update.inputs],
       primary: { path: rel(c.designDoc), template: "design.md" },
       extraOutputs: [],
-      notes: [`Put mockups in ${rel(c.design)}/.`, `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`],
+      notes: [`Put mockups in ${rel(c.design)}/.`, `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`, ...update.notes],
       commitPaths: [rel(abs.dir)],
     };
   },
@@ -160,15 +230,33 @@ export const ANALYSIS: StageDef<typeof ImplementationDetailHeader> = {
   plan(ctx) {
     const { abs, rel, exists } = relPaths(ctx);
     const c = abs.client(clientOf(ctx));
+    const update = updateInPlace(ctx, c.implementationDetail);
     return {
-      inputs: [rel(abs.techNote), ...(exists(c.designDoc) ? [rel(c.designDoc)] : []), OVERVIEW],
+      inputs: [rel(abs.techNote), ...(exists(c.designDoc) ? [rel(c.designDoc)] : []), OVERVIEW, ...update.inputs],
       primary: { path: rel(c.implementationDetail), template: "implementation-detail.md" },
       extraOutputs: [],
-      notes: [`The ${ctx.client} code is in ${codePath(ctx)}/. Explore it; do not change it.`],
+      notes: [`The ${ctx.client} code is in ${codePath(ctx)}/. Explore it; do not change it.`, ...update.notes],
       commitPaths: [rel(abs.dir)],
     };
   },
 };
+
+/**
+ * On a later iteration a stage rewrites its own deliverable: it reads the current
+ * version and updates it for the change, instead of starting over.
+ */
+function updateInPlace(ctx: PlanContext, deliverable: string): { inputs: string[]; notes: string[] } {
+  const it = currentIteration(ctx.meta);
+  if (it.n === 1 || !existsSync(deliverable)) return { inputs: [], notes: [] };
+  const path = relative(ctx.root, deliverable);
+  return {
+    inputs: [path],
+    notes: [
+      `This ask was reopened (iteration ${it.n}) with this change: ${it.request}`,
+      `The tech note already describes the ask as it should be now. Update ${path} in place for the change; keep what still holds.`,
+    ],
+  };
+}
 
 export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
   stage: "implementation",
@@ -180,9 +268,12 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
     const { abs, rel, exists } = relPaths(ctx);
     const c = abs.client(clientOf(ctx));
     const round = devRound(ctx);
-    // From round 2 on, the Developer also gets the reports that sent the work back: findings, not anyone's reasoning.
+    const firstRound = ctx.meta.clients[clientOf(ctx)]?.firstRound ?? 1;
+    const it = currentIteration(ctx.meta);
+    // Later rounds of an iteration also get the reports that sent the work back: findings, not anyone's reasoning.
+    // A new iteration's first round starts from the updated spec, not the last iteration's findings.
     const previous =
-      round > 1
+      round > firstRound
         ? [c.review(round - 1, "reviewer-a"), c.review(round - 1, "reviewer-b"), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")]
             .filter((p) => exists(p) && readVerdict(readFileSync(p, "utf8")) !== "pass")
             .map(rel)
@@ -194,6 +285,9 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
       extraOutputs: [],
       notes: [
         `This is round ${round}. The ${ctx.client} code is in ${codePath(ctx)}/: make your changes there.`,
+        ...(it.n > 1 && round === firstRound
+          ? [`The ask was reopened (iteration ${it.n}) with this change: ${it.request}. The code already implements the earlier version; change it to match the spec now.`]
+          : []),
         ...(previous.length ? [`Fix every blocking finding in: ${previous.join(", ")}`] : []),
       ],
       commitPaths: [rel(abs.dir), codePath(ctx)],
