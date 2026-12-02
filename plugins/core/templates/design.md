@@ -1,7 +1,9 @@
 ---
 client: <client id>
 approved: true
-mockups: [<mockup files in this folder, e.g. share-dialog.html>]
+# One item per line, each in double quotes.
+mockups:
+  - "<mockup file in this folder, e.g. share-dialog.html>"
 ---
 
 # Design: <title>

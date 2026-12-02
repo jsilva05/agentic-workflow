@@ -4,7 +4,9 @@ round: <round number>
 kind: <automation | exploratory>
 verdict: <pass | fail>
 blocking: <number of blocking issues; 0 exactly when verdict is pass>
-testsAdded: [<test files added or changed, relative to the project root>]
+# One item per line, each in double quotes.
+testsAdded:
+  - "<test file added or changed, relative to the project root>"
 ---
 
 # QA report, round <n> (<kind>)

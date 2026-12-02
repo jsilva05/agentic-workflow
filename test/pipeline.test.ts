@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { initProject } from "../src/commands/init.js";
 import { newAsk, runAsk } from "../src/commands/new.js";
 import { detail, summary } from "../src/commands/status.js";
-import { TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
-import { loadInstructions } from "../src/roles.js";
-import { readUsage } from "../src/runner/claude.js";
+import { DevReportHeader, ProjectConfig, TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
+import { allowedToolsFor, loadInstructions } from "../src/roles.js";
+import { allowedToolsArgs, readUsage } from "../src/runner/claude.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";
 import type { RoleRun } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
@@ -228,11 +228,60 @@ describe("loadInstructions", () => {
   });
 });
 
+describe("allowed tools", () => {
+  const config = (extra?: string[]) =>
+    ProjectConfig.parse({ toolkitVersion: "0.1.0", name: "demo", clients: { web: { path: "web", ...(extra && { allowedTools: extra }) } } });
+
+  it("gives a client's roles the plugin's commands plus the project's, without duplicates", () => {
+    const tools = allowedToolsFor(config(["Bash(make *)", "Bash(npm run *)"]), "web");
+    expect(tools).toContain("Bash(npm run *)");
+    expect(tools).toContain("Bash(make *)");
+    expect(tools.filter((t) => t === "Bash(npm run *)")).toHaveLength(1);
+  });
+
+  it("gives roles without a client nothing extra", () => {
+    expect(allowedToolsFor(config(["Bash(make *)"]))).toEqual([]);
+  });
+
+  it("reaches every client role run", async () => {
+    const runner = stub({ "tech-note.md": techNote("change") });
+    await newAsk(store, runner, "Share a list by link", { commit: false });
+    expect(runner.runs.some((r) => r.role === "developer" && r.client === "web")).toBe(true);
+    for (const run of runner.runs) {
+      if (run.client) expect(run.allowedTools).toContain("Bash(npm test *)");
+      else expect(run.allowedTools).toEqual([]);
+    }
+  });
+
+  it("passes each rule as its own --allowedTools argument", () => {
+    expect(allowedToolsArgs({ allowedTools: ["Bash(npm run *)", "Bash(node *)"] })).toEqual([
+      "--allowedTools",
+      "Bash(npm run *)",
+      "--allowedTools",
+      "Bash(node *)",
+    ]);
+  });
+});
+
 describe("helpers", () => {
   it("parses a deliverable header", () => {
     const { header, body } = parseDeliverable(doc("title: T\ntrack: fix\nclients: [web, ios]"), TechNoteHeader);
     expect(header).toEqual({ title: "T", track: "fix", clients: ["web", "ios"] });
     expect(body).toContain("# Doc");
+  });
+
+  it("says a header with unquoted text is not valid YAML", () => {
+    // What a real Developer wrote: a flow list item starting with a backtick.
+    const text = doc("client: web\nround: 1\nstatus: blocked\nfilesChanged: []\nblockers: [`npm install` was refused]");
+    expect(() => parseDeliverable(text, DevReportHeader)).toThrow(/not valid YAML \(put text values in double quotes\)/);
+  });
+
+  it("parses the templates' block lists of quoted items", () => {
+    const text = doc('client: web\nround: 1\nstatus: blocked\nfilesChanged:\n  - "web/a.ts"\nblockers:\n  - "`npm install` was refused: no approval"');
+    expect(parseDeliverable(text, DevReportHeader).header).toMatchObject({
+      filesChanged: ["web/a.ts"],
+      blockers: ["`npm install` was refused: no approval"],
+    });
   });
 
   it("reads usage from claude -p JSON output", () => {

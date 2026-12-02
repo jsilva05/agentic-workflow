@@ -18,6 +18,9 @@ An orchestrator that runs a team of Claude Code roles (Architect, Designer, Anal
 | `loops.maxRounds` | 3 | Developer rounds before an ask escalates to you |
 | `review.secondReviewer` | `full-track` | When reviewer B runs: `full-track`, `always`, `never` |
 | `qa.exploratory` | `false` | Also run exploratory QA (drives the app) |
+| `clients.<id>.allowedTools` | none | Extra commands that client's roles may run, e.g. `["Bash(make *)"]` |
+
+Headless roles have no one to approve a command, so they may only run read-only commands plus an allowlist: the client plugin's `plugins/<client>/permissions.json` (its build and test tools, e.g. `npm run *` for web) and `clients.<id>.allowedTools`. Rules use Claude Code's permission syntax and are passed with `--allowedTools`.
 
 ## Set up a project
 ```

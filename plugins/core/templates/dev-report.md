@@ -2,8 +2,11 @@
 client: <client id>
 round: <round number>
 status: <done | blocked>
-filesChanged: [<paths relative to the project root>]
-blockers: [<only when blocked: what stopped you>]
+# One item per line, each in double quotes. Write `blockers: []` when there are none.
+filesChanged:
+  - "<path relative to the project root>"
+blockers:
+  - "<only when blocked: one thing that stopped you>"
 ---
 
 # Developer report, round <n>

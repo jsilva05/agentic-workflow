@@ -21,7 +21,14 @@ export type TechNoteHeader = z.infer<typeof TechNoteHeader>;
 export function parseDeliverable<T extends z.ZodType>(text: string, header: T): { header: z.infer<T>; body: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!match) throw new Error("missing YAML header (a block between --- lines at the top)");
-  const parsed = header.safeParse(parseYaml(match[1] ?? ""));
+  let yaml: unknown;
+  try {
+    yaml = parseYaml(match[1] ?? "");
+  } catch (e) {
+    // Name the cause the roles can act on: unquoted text with `:`, `#` or backticks breaks YAML.
+    throw new Error(`header is not valid YAML (put text values in double quotes): ${(e as Error).message}`);
+  }
+  const parsed = header.safeParse(yaml);
   if (!parsed.success) throw new Error(`invalid header: ${z.prettifyError(parsed.error)}`);
   return { header: parsed.data, body: match[2] ?? "" };
 }

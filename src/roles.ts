@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import {
   AGENTIC_DIR,
   DEFAULT_MODELS,
@@ -35,6 +36,21 @@ export function loadInstructions(projectRoot: string, role: RoleId, client?: Cli
   const project = read(projectLayers);
 
   return [...base, ...(project.length ? ["# Project-specific rules (these win over the above)", ...project] : [])].join("\n\n");
+}
+
+/** `plugins/<client>/permissions.json`: commands a client's roles need, e.g. its build and test tools. */
+const ClientPermissions = z.object({ allowedTools: z.array(z.string().min(1)) });
+
+/**
+ * Tools a role may use without approval: the client plugin's list plus the project's.
+ * Headless roles have no one to approve a command, so anything not listed (and not
+ * read-only) is refused. Roles without a client (the Architect) get none.
+ */
+export function allowedToolsFor(config: ProjectConfig, client?: ClientId, toolkitRoot = TOOLKIT_ROOT): string[] {
+  if (!client) return [];
+  const file = join(toolkitRoot, "plugins", client, "permissions.json");
+  const fromPlugin = existsSync(file) ? ClientPermissions.parse(JSON.parse(readFileSync(file, "utf8"))).allowedTools : [];
+  return [...new Set([...fromPlugin, ...(config.clients[client]?.allowedTools ?? [])])];
 }
 
 export function modelFor(config: ProjectConfig, role: RoleId): Model {
