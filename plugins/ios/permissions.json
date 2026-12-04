@@ -6,6 +6,7 @@
     "Bash(ios/.build/release/reflex *)",
     "Bash(xcodebuild *)",
     "Bash(xcrun simctl *)",
-    "Bash(bun *)"
+    "Bash(bun *)",
+    "Bash(orchestrator render *)"
   ]
 }

@@ -1,6 +1,7 @@
 {
   "allowedTools": [
     "Bash(bun *)",
-    "Bash(bunx *)"
+    "Bash(bunx *)",
+    "Bash(orchestrator render *)"
   ]
 }

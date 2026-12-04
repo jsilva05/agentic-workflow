@@ -5,6 +5,7 @@
     "Bash(gradle wrapper *)",
     "Bash(android/cli/build/install/cli/bin/cli *)",
     "Bash(adb *)",
-    "Bash(bun *)"
+    "Bash(bun *)",
+    "Bash(orchestrator render *)"
   ]
 }

@@ -24,6 +24,8 @@ jobs:
           # The Bun version in package.json's packageManager, which Renovate keeps current.
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: Chromium for orchestrator render
+        run: bunx playwright install --with-deps chromium
       - run: bun run typecheck
       - run: bun test
       - name: Sample project matches the formats
