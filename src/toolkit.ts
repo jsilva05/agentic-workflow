@@ -8,7 +8,7 @@ import { z } from "zod";
  * Read from the package's own files so nothing is hard-coded twice.
  */
 
-/** Package root: one level above src/ (dev) or dist/ (installed). */
+/** Package root: one level above src/. */
 export const TOOLKIT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const PackageJson = z.object({

@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { iterateAsk } from "../src/commands/iterate.js";
 import { newAsk } from "../src/commands/new.js";

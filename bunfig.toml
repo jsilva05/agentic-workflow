@@ -1,0 +1,3 @@
+[test]
+# Only the toolkit's tests; evals/fixtures/ has a sample app with tests of its own.
+root = "test"

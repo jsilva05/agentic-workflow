@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { Command } from "commander";
