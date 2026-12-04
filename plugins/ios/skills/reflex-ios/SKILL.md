@@ -51,7 +51,7 @@ Each external capability is a protocol in `Core/Sources/Services/` (`HttpClient`
 
 ## Verifying your work
 
-- `swift build --package-path ios` and `swift test --package-path ios`.
+- `swift build --package-path ios` and `swift test --package-path ios`. With only the Command Line Tools (no Xcode), the first `swift test` after a clean build can fail with "plugin for module 'TestingMacros' not found": that's the toolchain, not your code. Run it again; the second, incremental run works.
 - `swift build -c release --package-path ios`, then `ios/.build/release/reflex --fixtures journeys/fixtures/<name>.json` and `ls` / `do ...` to walk the screen.
 - `bun run --cwd journeys test:ios` for the journeys.
 - `xcodebuild -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' build` when Xcode is installed and the task touches views.

@@ -51,7 +51,13 @@ if (platforms.includes("ios")) {
   writeFileSync(join(work, "ios/Core/Tests/CoreTests.swift"), "import Testing\n@testable import Core\n@Test @MainActor func increments() {\n  let vm = CounterViewModel(store: NoStore())\n  vm.send(.increment)\n  #expect(vm.state.count == 1)\n}\nstruct NoStore: CounterStore { func save(_ count: Int) async throws {} }\n");
   console.log("ios: swift build…");
   sh("swift", ["build", "-c", "release"], join(work, "ios"));
-  sh("swift", ["test"], join(work, "ios"));
+  // With only the Command Line Tools, the first `swift test` after a clean build can fail with
+  // "plugin for module 'TestingMacros' not found"; the second, incremental, run works.
+  try {
+    sh("swift", ["test"], join(work, "ios"));
+  } catch {
+    sh("swift", ["test"], join(work, "ios"));
+  }
   cli.ios = [join(work, "ios/.build/release/reflex")];
 }
 if (platforms.includes("android")) {
