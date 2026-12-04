@@ -4,6 +4,9 @@ An orchestrator that runs a team of Claude Code roles (Architect, Designer, Anal
 
 > Status: step 7 of the build. Asks run end to end (intake, design, analysis, implementation, review and QA loops), can be reopened with a change, and their history is browsable in a local dashboard. Commands: `init`, `new`, `run`, `iterate`, `status`, `dashboard`, `validate`.
 
+## Architecture of the apps it builds
+Every app follows **Reflex**, Shopify's architecture for apps built by agents ([shopify.engineering/reflex](https://shopify.engineering/reflex)): a Core with no UI (Elm-style ViewModels, services behind protocols, navigation as state), a JSON contract per screen, a headless CLI (`ls`, `do <Action>`) that drives the app without a device, and **one journey test suite that runs against web, iOS and Android**. One repository per app: `web/` (TypeScript + React), `ios/` (Swift + SwiftUI), `android/` (Kotlin + Compose), `journeys/` (Bun), `contract/`. The roles learn it from four skills: `core:reflex` and one per platform.
+
 ## Pieces
 | Piece | Where |
 | --- | --- |

@@ -1,3 +1,3 @@
 ## Platform notes: Android
-- Build and test with the project's Gradle wrapper (`./gradlew`), e.g. assemble and unit tests for the changed modules.
-- Follow the project's architecture (e.g. ViewModel + state, Compose or Views) as it is.
+- Invoke the `android:reflex-android` skill: `:core` and `:cli` are plain Kotlin/JVM modules in `android/`, Compose screens in `:app`.
+- Build and test with the Gradle wrapper: `android/gradlew -p android :core:test :cli:installDist`. `:app` needs the Android SDK; if it isn't installed, say so in your report.

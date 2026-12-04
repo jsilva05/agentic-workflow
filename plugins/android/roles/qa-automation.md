@@ -1,2 +1,3 @@
 ## Platform notes: Android
-- Unit tests with JUnit; UI tests with Compose UI testing or Espresso, as the project already does. Run with the Gradle wrapper; UI tests need a running emulator.
+- Journeys: `bun run --cwd journeys test:android` (it builds the CLI). Core unit tests: `android/gradlew -p android :core:test`.
+- Compose UI tests only for the few checks that need the real UI, and only when an emulator is available.

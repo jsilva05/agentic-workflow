@@ -1,2 +1,3 @@
 ## Platform notes: web
-- Use the project's test runner for unit tests, and Playwright for UI tests (the **webapp-testing** skill helps set it up and run it).
+- Journeys: `bun run --cwd journeys test:web`. Core unit tests: `bun test` in `web/core`.
+- A browser test (Playwright, with the **webapp-testing** skill) only for the few checks that need the real page, such as a layout rule.

@@ -1,8 +1,11 @@
 {
   "allowedTools": [
+    "Bash(swift build *)",
+    "Bash(swift test *)",
+    "Bash(swift run *)",
+    "Bash(ios/.build/release/reflex *)",
     "Bash(xcodebuild *)",
     "Bash(xcrun simctl *)",
-    "Bash(swift build *)",
-    "Bash(swift test *)"
+    "Bash(bun *)"
   ]
 }
