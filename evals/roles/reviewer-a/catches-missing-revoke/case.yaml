@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: catches-missing-revoke
+expected_outcome: |
+  changes_requested with the missing revoke (an acceptance criterion) as blocking; no code changed.

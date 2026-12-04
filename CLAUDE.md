@@ -23,6 +23,7 @@ This repo is a **toolkit**: generic building blocks reused by every project. It 
 - `plugins/<plugin>/roles/<role>.md` — role instructions; `plugins/core/templates/` — deliverable templates
 - `.claude-plugin/marketplace.json` + `plugins/<name>/` — role plugins (`core`, one per client)
 - `examples/sample-project/` — a fake project used by tests and dashboard development
+- `evals/` — role prompt evals (skill-creator's loop): cases in `evals/roles/<role>/<case>/`, a fixture project, and `run.ts`, which runs each role through the real `runStage`. Results in `evals-workspace/` (git-ignored). `npm run eval:roles -- --help` style flags are documented in `evals/README.md`
 - `test/` — vitest
 
 ## Commands

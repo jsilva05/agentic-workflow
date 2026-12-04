@@ -1,0 +1,19 @@
+{
+  "role": "qa-automation",
+  "stage": "qa",
+  "round": 1,
+  "base": [
+    "plan"
+  ],
+  "change": [
+    "share-correct",
+    "share-tests"
+  ],
+  "checks": {
+    "stageOk": true,
+    "verdict": "pass",
+    "blockingMax": 0,
+    "productionCodeUnchanged": true,
+    "testsPass": true
+  }
+}

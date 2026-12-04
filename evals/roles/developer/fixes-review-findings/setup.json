@@ -1,0 +1,19 @@
+{
+  "role": "developer",
+  "stage": "implementation",
+  "round": 2,
+  "base": [
+    "plan",
+    "share-correct",
+    "share-owner-bug",
+    "share-weak-tests",
+    "review-round1"
+  ],
+  "checks": {
+    "stageOk": true,
+    "status": "done",
+    "testsPass": true,
+    "hiddenTestsPass": true,
+    "filesChangedAccurate": true
+  }
+}

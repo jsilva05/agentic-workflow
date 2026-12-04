@@ -1,0 +1,17 @@
+{
+  "role": "reviewer-b",
+  "stage": "review",
+  "round": 1,
+  "base": [
+    "plan"
+  ],
+  "change": [
+    "share-correct"
+  ],
+  "checks": {
+    "stageOk": true,
+    "verdict": "changes_requested",
+    "blockingMin": 1,
+    "codeUnchanged": true
+  }
+}

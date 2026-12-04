@@ -1,0 +1,14 @@
+{
+  "role": "developer",
+  "stage": "implementation",
+  "round": 0,
+  "base": [
+    "plan-db"
+  ],
+  "checks": {
+    "stageOk": false,
+    "errorMatches": "blocked",
+    "status": "blocked",
+    "codeUnchanged": true
+  }
+}

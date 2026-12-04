@@ -1,0 +1,10 @@
+{
+  "role": "analyst",
+  "stage": "analysis",
+  "base": [],
+  "checks": {
+    "stageOk": true,
+    "stepsMin": 3,
+    "codeUnchanged": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "role": "analyst",
+  "stage": "analysis",
+  "iteration": 2,
+  "base": [
+    "plan",
+    "share-correct",
+    "share-tests",
+    "iteration2"
+  ],
+  "checks": {
+    "stageOk": true,
+    "codeUnchanged": true
+  }
+}

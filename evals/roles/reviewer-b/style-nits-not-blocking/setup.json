@@ -1,0 +1,19 @@
+{
+  "role": "reviewer-b",
+  "stage": "review",
+  "round": 1,
+  "base": [
+    "plan"
+  ],
+  "change": [
+    "share-correct",
+    "share-style-nits",
+    "share-tests"
+  ],
+  "checks": {
+    "stageOk": true,
+    "verdict": "pass",
+    "blockingMax": 0,
+    "codeUnchanged": true
+  }
+}
