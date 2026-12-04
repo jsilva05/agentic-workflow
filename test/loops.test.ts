@@ -48,7 +48,7 @@ describe("review loop", () => {
     const runner = stub("change", (role, round) => (role === "reviewer-a" && round === 1 ? "fail" : "pass"));
     const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
-    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2"]);
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2", "qa-exploratory#2"]);
     expect(meta.clients.web).toMatchObject({ stage: "done", round: 2 });
 
     const dev2 = runner.runs[5]!;
@@ -61,6 +61,7 @@ describe("review loop", () => {
       "review#1:changes_requested:2",
       "gate#2:pass:0",
       "review#2:pass:0",
+      "qa#2:pass:0",
       "parity#2:pass:0",
     ]);
   });
@@ -137,11 +138,16 @@ describe("which checkers run", () => {
     expect(steps(always)).toContain("reviewer-b#1");
   });
 
-  it("adds exploratory QA when enabled", async () => {
-    setConfig({ qa: { exploratory: true } });
-    const runner = stub("fix");
-    await newAsk(store, runner, "x", { journeys: passing, commit: false });
-    expect(steps(runner).slice(-2)).toEqual(["reviewer-a#1", "qa-exploratory#1"]);
+  it("runs exploratory QA by default, and skips it when turned off", async () => {
+    const on = stub("fix");
+    await newAsk(store, on, "x", { journeys: passing, commit: false });
+    expect(steps(on).slice(-2)).toEqual(["reviewer-a#1", "qa-exploratory#1"]);
+
+    setConfig({ qa: { exploratory: false } });
+    const off = stub("fix");
+    const { meta } = await newAsk(store, off, "y", { journeys: passing, commit: false });
+    expect(steps(off).at(-1)).toBe("reviewer-a#1");
+    expect(meta.clients.web?.stage).toBe("done");
   });
 });
 

@@ -74,7 +74,7 @@ describe("the journeys stage", () => {
     const before = runner.runs.length;
     await iterateAsk(store, runner, "ASK-1", "Links expire after 7 days", { commit: false, journeys: new PassingJourneyRunner() });
 
-    expect(steps(runner).slice(before)).toEqual(["architect", "qa-automation", "developer/web", "reviewer-a/web", "developer/android", "reviewer-a/android"]);
+    expect(steps(runner).slice(before)).toEqual(["architect", "qa-automation", "developer/web", "reviewer-a/web", "qa-exploratory/web", "developer/android", "reviewer-a/android", "qa-exploratory/android"]);
     expect(runner.runs[before + 1]!.task).toContain("Links expire after 7 days");
   });
 });
@@ -85,7 +85,7 @@ describe("the journeys gate", () => {
     const journeys = new ScriptedJourneys(["web#1"]);
     const { meta } = await newAsk(store, runner, "x", { commit: false, journeys });
 
-    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer/web", "developer/web", "reviewer-a/web"]);
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer/web", "developer/web", "reviewer-a/web", "qa-exploratory/web"]);
     expect(journeys.calls).toEqual(["web#1", "web#2", "web#3"]); // gate round 1, gate round 2, parity
     const dev2 = runner.runs[3]!;
     expect(dev2.inputs).toContain("asks/ASK-1/web/journeys/gate-round-1.txt");
@@ -111,7 +111,7 @@ describe("parity", () => {
     const { meta, stopped } = await newAsk(store, runner, "x", { commit: false, journeys });
 
     expect(journeys.calls).toEqual(["web#1", "android#1", "web#2", "android#2", "android#3", "web#3", "android#4"]);
-    expect(steps(runner).slice(-2)).toEqual(["developer/android", "reviewer-a/android"]);
+    expect(steps(runner).slice(-3)).toEqual(["developer/android", "reviewer-a/android", "qa-exploratory/android"]);
     const devAgain = runner.runs.filter((r) => r.role === "developer" && r.client === "android").at(-1)!;
     expect(devAgain.inputs).toContain("asks/ASK-1/android/journeys/parity-round-1.txt");
     expect(stopped).toEqual({ web: "done", android: "done" });

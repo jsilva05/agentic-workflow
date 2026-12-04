@@ -32,7 +32,7 @@ Architect  Designer   QA, once    Analyst    Developer, round N   ▲  Reviewers
 | `models.<role>` | Pro profile (Opus for the Architect, Sonnet elsewhere) | Model per role |
 | `loops.maxRounds` | 3 | Developer rounds before an ask escalates to you |
 | `review.secondReviewer` | `full-track` | When reviewer B runs: `full-track`, `always`, `never` |
-| `qa.exploratory` | `false` | Run exploratory QA per client after review (it walks the app through the CLI) |
+| `qa.exploratory` | `true` | Run exploratory QA per client after review. It walks the app through the CLI, so it needs no device; turn it off to save one role run per client per round |
 | `clients.<id>.allowedTools` | none | Extra commands that client's roles may run, e.g. `["Bash(make *)"]` |
 
 Headless roles have no one to approve a command, so they may only run read-only commands plus an allowlist: the client plugin's `plugins/<client>/permissions.json` (its build and test tools, e.g. `npm run *` for web) and `clients.<id>.allowedTools`. Rules use Claude Code's permission syntax and are passed with `--allowedTools`.

@@ -45,7 +45,7 @@ describe("orchestrator iterate", () => {
 
     // Architect, then straight to implementation: no new analysis.
     // Architect, the journeys again (every iteration), then straight to implementation: no new analysis.
-    expect(runner.runs.slice(before).map((r) => r.role)).toEqual(["architect", "qa-automation", "developer", "reviewer-a"]);
+    expect(runner.runs.slice(before).map((r) => r.role)).toEqual(["architect", "qa-automation", "developer", "reviewer-a", "qa-exploratory"]);
     expect(meta.clients.web).toMatchObject({ stage: "done", round: 2, firstRound: 2 });
     expect(meta.iterations.map((i) => i.restartFrom)).toEqual([{ web: "analysis" }, { web: "implementation" }]);
     const types = store.loadEvents("ASK-1").map((e) => e.type);
