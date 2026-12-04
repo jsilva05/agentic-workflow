@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { AskId, INTERACTIVE_ROLES, Stage } from "../formats/index.js";
 import type { AdvanceResult, EngineOptions } from "../pipeline/engine.js";
 import { ClaudeRunner } from "../runner/claude.js";
+import { PassingJourneyRunner } from "../pipeline/journeys.js";
 import { StubRunner } from "../runner/stub.js";
 import type { RoleRunner } from "../runner/types.js";
 import { ProjectStore } from "../store.js";
@@ -28,6 +29,8 @@ export function makeRunner(kind: RunFlags["runner"]): RoleRunner {
 function engineOptions(flags: RunFlags): EngineOptions {
   return {
     commit: flags.commit,
+    // The stub builds no apps, so its journeys always pass; the real runner runs `bun run --cwd journeys test:<client>`.
+    ...(flags.runner === "stub" && { journeys: new PassingJourneyRunner() }),
     ...(flags.stopAfter && { stopAfter: Stage.parse(flags.stopAfter) }),
     onStage: (stage, role, client) => {
       const who = client ? `${role} (${client})` : role;

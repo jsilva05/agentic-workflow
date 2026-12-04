@@ -1,4 +1,6 @@
 import { mkdtempSync } from "node:fs";
+import { PassingJourneyRunner } from "../src/pipeline/journeys.js";
+const passing = new PassingJourneyRunner();
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
@@ -27,7 +29,7 @@ const techNotes = (...headers: string[]) => {
   return new StubRunner((run, out) => (out.endsWith("tech-note.md") ? doc(headers[Math.min(n++, headers.length - 1)]!) : defaultContent(run, out)));
 };
 const runsOf = (r: StubRunner, role: string) => r.runs.filter((x) => x.role === role);
-const opts = { commit: false } as const;
+const opts = { journeys: passing, commit: false } as const;
 
 describe("orchestrator iterate", () => {
   it("reopens a finished ask, plans it with the Architect and redoes only what the change affects", async () => {
@@ -42,7 +44,8 @@ describe("orchestrator iterate", () => {
     const { meta } = await iterateAsk(store, runner, "ASK-1", "Links expire after 7 days", opts);
 
     // Architect, then straight to implementation: no new analysis.
-    expect(runner.runs.slice(before).map((r) => r.role)).toEqual(["architect", "developer", "reviewer-a", "qa-automation"]);
+    // Architect, the journeys again (every iteration), then straight to implementation: no new analysis.
+    expect(runner.runs.slice(before).map((r) => r.role)).toEqual(["architect", "qa-automation", "developer", "reviewer-a"]);
     expect(meta.clients.web).toMatchObject({ stage: "done", round: 2, firstRound: 2 });
     expect(meta.iterations.map((i) => i.restartFrom)).toEqual([{ web: "analysis" }, { web: "implementation" }]);
     const types = store.loadEvents("ASK-1").map((e) => e.type);
@@ -86,10 +89,10 @@ describe("orchestrator iterate", () => {
       "title: Share\ntrack: full\nclients: [web]",
       "title: Share\ntrack: full\nclients: [web]\nrestartFrom:\n  web: implementation",
     );
-    await newAsk(store, runner, "x", { ...opts, stopAfter: "design" });
-    expect(store.loadAsk("ASK-1").clients.web?.stage).toBe("analysis");
+    await newAsk(store, runner, "x", { ...opts, journeys: passing, stopAfter: "design" });
+    expect(store.loadAsk("ASK-1").clients.web?.stage).toBe("journeys");
 
-    await iterateAsk(store, runner, "ASK-1", "y", { ...opts, stopAfter: "intake" });
+    await iterateAsk(store, runner, "ASK-1", "y", { ...opts, journeys: passing, stopAfter: "intake" });
     // Asked for implementation, but analysis hasn't run yet: it still has to.
     expect(store.loadAsk("ASK-1").clients.web?.stage).toBe("analysis");
   });

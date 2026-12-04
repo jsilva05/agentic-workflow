@@ -14,6 +14,9 @@ import {
   OVERVIEW_FILE,
   TRACK_STAGES,
   TechNoteHeader,
+  JourneysHeader,
+  CONTRACT_DIR,
+  JOURNEYS_DIR,
   askPaths,
   type AskMeta,
   type ClientId,
@@ -106,9 +109,13 @@ export function needsIntake(meta: AskMeta): boolean {
 
 const stageIndex = (s: Stage) => Stage.options.indexOf(s);
 
-/** First stage of `track` at or after `stage` (e.g. design on the change track → analysis). */
+/**
+ * First client stage of `track` at or after `stage` (e.g. design on the change track → analysis).
+ * Intake and journeys are per-ask stages, never a client's restart point; each iteration's
+ * journeys run before any client gets past them anyway.
+ */
 function onTrack(track: Track, stage: Stage): Stage {
-  return TRACK_STAGES[track].find((s) => s !== "intake" && stageIndex(s) >= stageIndex(stage)) ?? "done";
+  return TRACK_STAGES[track].find((s) => s !== "intake" && s !== "journeys" && stageIndex(s) >= stageIndex(stage)) ?? "done";
 }
 
 /**
@@ -186,7 +193,8 @@ export const INTAKE: StageDef<typeof TechNoteHeader> = {
     if (it.n === 1) {
       const next = nextStage(meta, "intake");
       const clients = Object.fromEntries(header.clients.map((c) => [c, { stage: next, round: 0, blocked: false }]));
-      return { ...meta, clients, iterations: [{ ...it, restartFrom: Object.fromEntries(header.clients.map((c) => [c, next])) }] };
+      // restartFrom names each client's first own stage (journeys are per ask).
+      return { ...meta, clients, iterations: [{ ...it, restartFrom: Object.fromEntries(header.clients.map((c) => [c, onTrack(header.track, "design")])) }] };
     }
     const { clients, restartFrom } = planIteration(meta, header);
     return { ...meta, clients, iterations: [...meta.iterations.slice(0, -1), { ...it, restartFrom }] };
@@ -245,6 +253,49 @@ export const ANALYSIS: StageDef<typeof ImplementationDetailHeader> = {
  * On a later iteration a stage rewrites its own deliverable: it reads the current
  * version and updates it for the change, instead of starting over.
  */
+/**
+ * Once per ask, before any client is planned: QA turns the tech note and designs into the
+ * shared screen contracts, journey tests and fixtures. Every client then builds against them.
+ */
+export const JOURNEYS: StageDef<typeof JourneysHeader> = {
+  stage: "journeys",
+  role: "qa-automation",
+  interactive: false,
+  perClient: false,
+  header: JourneysHeader,
+  plan(ctx) {
+    const { abs, rel, exists } = relPaths(ctx);
+    const it = currentIteration(ctx.meta);
+    const clients = Object.keys(ctx.meta.clients);
+    const designs = clients.map((c) => abs.client(c).designDoc).filter(exists).map(rel);
+    return {
+      inputs: [rel(abs.techNote), ...designs, OVERVIEW],
+      primary: { path: rel(abs.journeysDoc), template: "journeys.md" },
+      extraOutputs: [],
+      notes: [
+        `Write the shared spec for every client (${clients.join(", ")}) before any of them is built: screen contracts in ${CONTRACT_DIR}/, journey tests in ${JOURNEYS_DIR}/, fixtures in ${JOURNEYS_DIR}/fixtures/.`,
+        `If ${JOURNEYS_DIR}/ doesn't exist yet, set it up from the reflex skill's references/sdk.md first.`,
+        `The journeys are expected to fail until the clients implement them. Don't change any client's code.`,
+        ...(it.n > 1 ? [`This ask was reopened (iteration ${it.n}) with this change: ${it.request}. Update the contracts and journeys in place for it; keep what still holds.`] : []),
+      ],
+      commitPaths: [rel(abs.dir), CONTRACT_DIR, JOURNEYS_DIR],
+    };
+  },
+  verify(header, ctx) {
+    const missing = [...header.contracts, ...header.journeys, ...header.fixtures].filter((p) => !existsSync(join(ctx.root, p)));
+    return missing.length ? `journeys.md lists files that don't exist: ${missing.join(", ")}` : undefined;
+  },
+  apply(_, ctx) {
+    const it = currentIteration(ctx.meta);
+    const clients = Object.fromEntries(
+      Object.entries(ctx.meta.clients).map(([c, p]) => [c, p.stage === "journeys" ? { ...p, stage: nextStage(ctx.meta, "journeys") } : p]),
+    );
+    return { ...ctx.meta, clients, iterations: [...ctx.meta.iterations.slice(0, -1), { ...it, journeysWritten: true }] };
+  },
+  extraDeliverables: (header) => [...header.contracts, ...header.journeys, ...header.fixtures],
+  label: () => "journeys",
+};
+
 function updateInPlace(ctx: PlanContext, deliverable: string): { inputs: string[]; notes: string[] } {
   const it = currentIteration(ctx.meta);
   if (it.n === 1 || !existsSync(deliverable)) return { inputs: [], notes: [] };
@@ -274,9 +325,13 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
     // A new iteration's first round starts from the updated spec, not the last iteration's findings.
     const previous =
       round > firstRound
-        ? [c.review(round - 1, "reviewer-a"), c.review(round - 1, "reviewer-b"), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")]
-            .filter((p) => exists(p) && readVerdict(readFileSync(p, "utf8")) !== "pass")
-            .map(rel)
+        ? [
+            ...[c.review(round - 1, "reviewer-a"), c.review(round - 1, "reviewer-b"), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")].filter(
+              (p) => exists(p) && readVerdict(readFileSync(p, "utf8")) !== "pass",
+            ),
+            // The orchestrator's journey runs that failed: the gate after the last round, or the parity run.
+            ...[c.gateLog(round - 1), c.parityLog(round - 1)].filter((p) => exists(p) && /: FAILED/.test(readFileSync(p, "utf8").split("\n")[0] ?? "")),
+          ].map(rel)
         : [];
     return {
       // The fix track has no implementation detail: the Developer works from the tech note.
@@ -285,6 +340,7 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
       extraOutputs: [],
       notes: [
         `This is round ${round}. The ${ctx.client} code is in ${codePath(ctx)}/: make your changes there.`,
+        `The journeys in ${JOURNEYS_DIR}/ and the contracts in ${CONTRACT_DIR}/ are the spec every client shares: make this client's journeys pass (bun run --cwd ${JOURNEYS_DIR} test:${ctx.client}) without changing them. The orchestrator runs them after your round.`,
         ...(it.n > 1 && round === firstRound
           ? [`The ask was reopened (iteration ${it.n}) with this change: ${it.request}. The code already implements the earlier version; change it to match the spec now.`]
           : []),
@@ -366,7 +422,7 @@ export function qaDef(kind: QaKind): StageDef<typeof QaHeader> {
           `QA round ${round} for the ${ctx.client} client, code in ${codePath(ctx)}/.`,
           kind === "automation"
             ? `Add or update automated tests there for the acceptance criteria, run the whole suite, and report.`
-            : `Run the app and test it by hand against the acceptance criteria and the design. Do not change any code.`,
+            : `Walk the app through this client's CLI with the fixtures in ${JOURNEYS_DIR}/fixtures/ (add situations of your own as new fixture files there if you need them), against the acceptance criteria and the design. Do not change any code.`,
           `Set kind: ${kind} and round: ${round} in the header.`,
         ],
         commitPaths: [rel(abs.dir), codePath(ctx)],
@@ -386,14 +442,16 @@ export function reviewersFor(meta: AskMeta, config: ProjectConfig): Reviewer[] {
   return second === "always" || (second === "full-track" && meta.track === "full") ? ["reviewer-a", "reviewer-b"] : ["reviewer-a"];
 }
 
+/** QA per client: exploratory through the CLI, when the project turns it on. The journeys gate covers the rest. */
 export function qaKindsFor(config: ProjectConfig): QaKind[] {
-  return config.qa.exploratory ? ["automation", "exploratory"] : ["automation"];
+  return config.qa.exploratory ? ["exploratory"] : [];
 }
 
 /** Single-role stages. Review and QA run several roles and loop back, so the engine handles them (see loops.ts). */
 export const STAGES: Partial<Record<Stage, StageDef>> = {
   intake: INTAKE,
   design: DESIGN,
+  journeys: JOURNEYS,
   analysis: ANALYSIS,
   implementation: IMPLEMENTATION,
 };

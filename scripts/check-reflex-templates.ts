@@ -1,7 +1,8 @@
 /**
  * Builds the Counter example from each Reflex platform skill's references/code.md (web, iOS,
  * Android), drives each CLI with the same commands, and checks they answer identically.
- * It keeps the skills' templates honest: they must compile and agree on the protocol.
+ * Then runs the journey SDK's example journeys (core skill, references/sdk.md) against each CLI.
+ * It keeps the skills' templates honest: they must compile, agree on the protocol, and pass the same journeys.
  *
  *   bun scripts/check-reflex-templates.ts [web ios android]
  *
@@ -25,7 +26,7 @@ function extract(skillCode: string, prefix: string, skip: RegExp, servicesDir: s
     if (skip.test(head)) continue;
     const body = rest.join("\n");
     const paths = [...head.matchAll(new RegExp("`(" + prefix + "[^`]+)`", "g"))].map((m) => m[1]!);
-    const blocks = [...body.matchAll(/```(?:ts|tsx|swift|kotlin|toml)\n([\s\S]*?)```/g)].map((m) => m[1]!);
+    const blocks = [...body.matchAll(/```(?:ts|tsx|swift|kotlin|toml|json)\n([\s\S]*?)```/g)].map((m) => m[1]!);
     const files: [string, string][] = head.startsWith("Services")
       ? blocks.map((b) => [join(servicesDir, /\/\/ (\S+?)[:\s]/.exec(b)![1]!), b])
       : paths.map((p, i) => [p, blocks[i]!]);
@@ -104,5 +105,19 @@ for (const p of others) {
     if (results[p]!.ok[i] !== line) { console.log(`✗ ${p} differs from ${first} on response ${i + 1}:\n  ${first}: ${line}\n  ${p}: ${results[p]!.ok[i]}`); failed = true; }
   });
 }
-console.log(failed ? "FAILED" : `✓ ${Object.keys(results).join(", ")}: built, and ${results[first!]!.ok.length} responses identical (${work})`);
+// The journey SDK and the example journeys, run unchanged against every platform's CLI.
+extract("plugins/core/skills/reflex/references/sdk.md", "journeys/", /^$/, "journeys");
+for (const p of Object.keys(cli)) {
+  try {
+    const out = execFileSync("bun", ["test"], { cwd: join(work, "journeys"), env: { ...javaEnv, REFLEX_PLATFORM: p }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    void out;
+    console.log(`✓ journeys pass on ${p}`);
+  } catch (e) {
+    const err = e as { stdout?: string; stderr?: string };
+    console.log(`✗ journeys fail on ${p}:\n${(err.stdout ?? "") + (err.stderr ?? "")}`.slice(0, 3000));
+    failed = true;
+  }
+}
+
+console.log(failed ? "FAILED" : `✓ ${Object.keys(results).join(", ")}: built, ${results[first!]!.ok.length} responses identical, journeys pass everywhere (${work})`);
 process.exit(failed ? 1 : 0);

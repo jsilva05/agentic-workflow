@@ -9,15 +9,25 @@ export type AskId = z.infer<typeof AskId>;
 export const Track = z.enum(["full", "change", "fix"]);
 export type Track = z.infer<typeof Track>;
 
-/** Stages in pipeline order. Not every track uses every stage. */
-export const Stage = z.enum(["intake", "design", "analysis", "implementation", "review", "qa", "done"]);
+/**
+ * Stages in pipeline order. Not every track uses every stage.
+ * - journeys: once per ask, QA writes the shared screen contracts and journey tests; every client waits for it.
+ * - gate: the orchestrator runs this client's journeys after each Developer round.
+ * - qa: exploratory QA through the CLI, when the project turns it on.
+ * - parity: once every client is ready, the orchestrator runs the journeys on all of them.
+ */
+export const Stage = z.enum(["intake", "design", "journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"]);
 export type Stage = z.infer<typeof Stage>;
 
 export const TRACK_STAGES: Record<Track, readonly Stage[]> = {
-  full: ["intake", "design", "analysis", "implementation", "review", "qa", "done"],
-  change: ["intake", "analysis", "implementation", "review", "qa", "done"],
-  fix: ["intake", "implementation", "review", "qa", "done"],
+  full: ["intake", "design", "journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"],
+  change: ["intake", "journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"],
+  fix: ["intake", "journeys", "implementation", "gate", "review", "qa", "parity", "done"],
 };
+
+/** Where an app keeps its shared screen contracts and journey tests, relative to the project root. */
+export const CONTRACT_DIR = "contract";
+export const JOURNEYS_DIR = "journeys";
 
 export const ClientProgress = z.object({
   stage: Stage,
@@ -48,6 +58,8 @@ export const Iteration = z.object({
    * Absent while the iteration still waits for its intake.
    */
   restartFrom: z.record(ClientId, Stage).optional(),
+  /** Set when QA has written this iteration's contracts and journeys. No client gets past the journeys stage before that. */
+  journeysWritten: z.boolean().optional(),
   createdAt: z.iso.datetime(),
 });
 export type Iteration = z.infer<typeof Iteration>;
@@ -87,6 +99,8 @@ export function askPaths(projectRoot: string, id: AskId) {
     events: join(dir, "events.jsonl"),
     decisions: join(dir, "decisions.md"),
     techNote: join(dir, "tech-note.md"),
+    /** QA's summary of the contracts, journeys and fixtures it wrote for this ask. */
+    journeysDoc: join(dir, "journeys.md"),
     client(client: ClientId) {
       const c = join(dir, client);
       return {
@@ -98,6 +112,10 @@ export function askPaths(projectRoot: string, id: AskId) {
         review: (round: number, reviewer: Reviewer) => join(c, "reviews", `round-${round}-${reviewer}.md`),
         reviewDiff: (round: number) => join(c, "reviews", `round-${round}.diff`),
         qa: (round: number, kind: QaKind) => join(c, "qa", `round-${round}-${kind}.md`),
+        /** The orchestrator's run of this client's journeys after a Developer round. */
+        gateLog: (round: number) => join(c, "journeys", `gate-round-${round}.txt`),
+        /** This client's journeys in the parity run. */
+        parityLog: (round: number) => join(c, "journeys", `parity-round-${round}.txt`),
       };
     },
   };

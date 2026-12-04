@@ -81,5 +81,6 @@ A feature isn't done on any platform until its journeys pass on **every** platfo
 
 - `references/protocol.md`: the CLI line protocol, the node schema, errors, the fixture file format. Read it before building or changing a CLI host, the journey SDK, or a node.
 - `references/journeys.md`: the journey SDK, how to write and name journeys and fixtures, and how to run them. Read it before writing or running journey tests.
+- `references/sdk.md`: the SDK's code (`journeys/sdk.ts`, `package.json`) and an example journey. Copy it when an app has no `journeys/` yet.
 - `references/contract.md`: the per-screen contract files in `contract/`. Read it when you define or change screens (Architect, Designer, Analyst) or check an implementation against them (reviewers, QA).
 - The platform skills hold the code: `reflex-web`, `reflex-ios`, `reflex-android`.

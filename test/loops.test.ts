@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { PassingJourneyRunner } from "../src/pipeline/journeys.js";
+const passing = new PassingJourneyRunner();
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,27 +46,29 @@ const setConfig = (patch: object) => {
 describe("review loop", () => {
   it("sends blocking review findings back to the Developer, then moves on when they pass", async () => {
     const runner = stub("change", (role, round) => (role === "reviewer-a" && round === 1 ? "fail" : "pass"));
-    const { meta } = await newAsk(store, runner, "x", { commit: false });
+    const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
-    expect(steps(runner)).toEqual(["architect", "analyst", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2", "qa-automation#2"]);
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2"]);
     expect(meta.clients.web).toMatchObject({ stage: "done", round: 2 });
 
-    const dev2 = runner.runs[4]!;
+    const dev2 = runner.runs[5]!;
     expect(dev2.inputs).toContain("asks/ASK-1/web/reviews/round-1-reviewer-a.md");
     expect(dev2.task).toContain("Fix every blocking finding in: asks/ASK-1/web/reviews/round-1-reviewer-a.md");
 
     const rounds = store.loadEvents("ASK-1").filter((e) => e.type === "loop.round");
     expect(rounds.map((e) => e.type === "loop.round" && `${e.loop}#${e.round}:${e.verdict}:${e.blockingFindings}`)).toEqual([
+      "gate#1:pass:0",
       "review#1:changes_requested:2",
+      "gate#2:pass:0",
       "review#2:pass:0",
-      "qa#2:pass:0",
+      "parity#2:pass:0",
     ]);
   });
 
   it("only passes on the reports that failed", async () => {
     setConfig({ review: { secondReviewer: "always" } });
     const runner = stub("change", (role, round) => (role === "reviewer-b" && round === 1 ? "fail" : "pass"));
-    await newAsk(store, runner, "x", { commit: false });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
     const dev2 = runner.runs.find((r) => r.role === "developer" && r.outputs[0]!.includes("round-2"))!;
     expect(dev2.inputs).toContain("asks/ASK-1/web/reviews/round-1-reviewer-b.md");
     expect(dev2.inputs).not.toContain("asks/ASK-1/web/reviews/round-1-reviewer-a.md");
@@ -73,20 +77,20 @@ describe("review loop", () => {
   it("escalates after maxRounds, and run gives it one more round", async () => {
     setConfig({ loops: { maxRounds: 2 } });
     const runner = stub("fix", (role) => (role === "reviewer-a" ? "fail" : "pass"));
-    const first = await newAsk(store, runner, "x", { commit: false });
+    const first = await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
-    expect(steps(runner)).toEqual(["architect", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2"]);
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer#1", "reviewer-a#1", "developer#2", "reviewer-a#2"]);
     expect(first.stopped.web).toMatch(/still has 2 blocking finding\(s\) after 2 round\(s\)/);
     expect(first.meta.clients.web).toMatchObject({ stage: "implementation", round: 3, blocked: true });
     expect(store.loadEvents("ASK-1").some((e) => e.type === "loop.escalated")).toBe(true);
 
-    await runAsk(store, runner, "ASK-1", { commit: false });
-    expect(steps(runner).slice(5)).toEqual(["developer#3", "reviewer-a#3"]);
+    await runAsk(store, runner, "ASK-1", { journeys: passing, commit: false });
+    expect(steps(runner).slice(6)).toEqual(["developer#3", "reviewer-a#3"]);
   });
 
   it("gives reviewers the spec and the diff, never the Developer's report", async () => {
     const runner = stub("full");
-    await newAsk(store, runner, "x", { commit: false });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
     const reviewer = runner.runs.find((r) => r.role === "reviewer-a")!;
     expect(reviewer.inputs).toEqual([
       "asks/ASK-1/tech-note.md",
@@ -105,7 +109,7 @@ describe("review loop", () => {
           ? doc("title: T\ntrack: fix\nclients: [web]")
           : defaultContent(run, out),
     );
-    const { stopped } = await newAsk(store, runner, "x", { commit: false });
+    const { stopped } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(stopped.web).toMatch(/blocked at review: .*verdict must be pass exactly when blocking is 0/);
   });
 });
@@ -113,40 +117,41 @@ describe("review loop", () => {
 describe("which checkers run", () => {
   it("second reviewer runs on the full track by default only", async () => {
     const full = stub("full");
-    await newAsk(store, full, "x", { commit: false });
+    await newAsk(store, full, "x", { journeys: passing, commit: false });
     expect(steps(full)).toContain("reviewer-b#1");
 
     const fix = stub("fix");
-    await newAsk(store, fix, "y", { commit: false });
+    await newAsk(store, fix, "y", { journeys: passing, commit: false });
     expect(steps(fix)).not.toContain("reviewer-b#1");
   });
 
   it("follows secondReviewer: never and always", async () => {
     setConfig({ review: { secondReviewer: "never" } });
     const never = stub("full");
-    await newAsk(store, never, "x", { commit: false });
+    await newAsk(store, never, "x", { journeys: passing, commit: false });
     expect(steps(never)).not.toContain("reviewer-b#1");
 
     setConfig({ review: { secondReviewer: "always" } });
     const always = stub("fix");
-    await newAsk(store, always, "y", { commit: false });
+    await newAsk(store, always, "y", { journeys: passing, commit: false });
     expect(steps(always)).toContain("reviewer-b#1");
   });
 
   it("adds exploratory QA when enabled", async () => {
     setConfig({ qa: { exploratory: true } });
     const runner = stub("fix");
-    await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner).slice(-2)).toEqual(["qa-automation#1", "qa-exploratory#1"]);
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    expect(steps(runner).slice(-2)).toEqual(["reviewer-a#1", "qa-exploratory#1"]);
   });
 });
 
 describe("QA loop", () => {
-  it("sends QA failures back to the Developer, who then goes through review again", async () => {
-    const runner = stub("fix", (role, round) => (role === "qa-automation" && round === 1 ? "fail" : "pass"));
-    const { meta } = await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner)).toEqual(["architect", "developer#1", "reviewer-a#1", "qa-automation#1", "developer#2", "reviewer-a#2", "qa-automation#2"]);
-    expect(runner.runs[4]!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/qa/round-1-automation.md"]);
+  it("sends exploratory QA failures back to the Developer, who then goes through the gate and review again", async () => {
+    setConfig({ qa: { exploratory: true } });
+    const runner = stub("fix", (role, round) => (role === "qa-exploratory" && round === 1 ? "fail" : "pass"));
+    const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer#1", "reviewer-a#1", "qa-exploratory#1", "developer#2", "reviewer-a#2", "qa-exploratory#2"]);
+    expect(runner.runs[5]!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/qa/round-1-exploratory.md"]);
     expect(meta.clients.web?.stage).toBe("done");
   });
 });
@@ -170,7 +175,7 @@ describe("review diff", () => {
       }
       return defaultContent(run, out);
     });
-    await newAsk(store, runner, "x", { commit: false });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
     const diff = readFileSync(join(root, "asks/ASK-1/web/reviews/round-1.diff"), "utf8");
     expect(diff).toContain("+changed");
@@ -186,7 +191,7 @@ describe("review diff", () => {
           ? doc("client: web\nround: 1\nstatus: done\nfilesChanged: [web/a.js, web/b.js]")
           : defaultContent(run, out),
     );
-    await newAsk(store, runner, "x", { commit: false });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
     const diff = readFileSync(join(root, "asks/ASK-1/web/reviews/round-1.diff"), "utf8");
     expect(diff).toContain("# web/a.js");
     expect(diff).toContain("# web/b.js");

@@ -44,6 +44,12 @@ export async function runCheckRound(
   const defs: StageDef[] = loop === "review" ? reviewersFor(meta, config).map(reviewDef) : qaKindsFor(config).map(qaDef);
   const reports = loop === "review" ? reviewersFor(meta, config).map((r) => paths.review(round, r)) : qaKindsFor(config).map((k) => paths.qa(round, k));
 
+  // No checker configured (QA when exploratory QA is off): the client moves on without a round.
+  if (defs.length === 0) {
+    const progress = meta.clients[client]!;
+    return { meta: store.saveAsk({ ...meta, clients: { ...meta.clients, [client]: { ...progress, stage: nextStage(meta, loop) } } }) };
+  }
+
   for (const def of defs) {
     const r = await runStage(store, runner, config, meta, def, client, opts);
     meta = r.meta;

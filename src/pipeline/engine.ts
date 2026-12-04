@@ -8,14 +8,15 @@ import {
   type ClientId,
   type ProjectConfig,
   type RoleId,
-  type Stage,
+  Stage,
 } from "../formats/index.js";
 import { commitPaths, headSha } from "../git.js";
 import { allowedToolsFor, loadInstructions, loadTemplate, modelFor } from "../roles.js";
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
 import { runCheckRound } from "./loops.js";
-import { INTAKE, STAGES, currentIteration, needsIntake, nextStage, type PlanContext, type StageDef } from "./stages.js";
+import { BunJourneyRunner, journeysWritten, runGate, runParity, type JourneyRunner } from "./journeys.js";
+import { INTAKE, JOURNEYS, STAGES, currentIteration, needsIntake, nextStage, type PlanContext, type StageDef } from "./stages.js";
 
 export interface EngineOptions {
   commit: boolean;
@@ -25,6 +26,8 @@ export interface EngineOptions {
   onStage?: (stage: Stage, role: RoleId, client?: ClientId) => void;
   /** Where role instructions, templates and permissions come from. Default: this toolkit. Evals point it at a snapshot. */
   toolkitRoot?: string;
+  /** Runs a client's journeys for the gate and parity. Default: `bun run --cwd journeys test:<client>`. */
+  journeys?: JourneyRunner;
 }
 
 export interface StageOutcome {
@@ -137,78 +140,138 @@ export interface AdvanceResult {
 }
 
 /**
- * Move an ask forward as far as it can go: intake if needed, then each client
- * through its stages, until a client is blocked, done, reaches `stopAfter`,
- * or reaches a stage the engine can't run yet. Interactive stages for all
- * clients run first, so the user isn't called back mid-run. Clients run one
- * after another to keep usage predictable on the Pro plan.
+ * Move an ask forward as far as it can go. Intake first if needed; then every client's
+ * interactive stages (design) while the user is at the keyboard; then everything that runs on
+ * its own, in rounds until nothing moves:
+ * - the journeys stage, once per iteration, as soon as no client is still before it;
+ * - each client in turn, as far as it can go (analysis, implementation, the journeys gate,
+ *   review, QA) until it's blocked, stopped, or waiting at parity;
+ * - parity, once every client is at parity or done.
+ * Clients run one after another to keep usage predictable on the Pro plan.
  */
 export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId, opts: EngineOptions): Promise<AdvanceResult> {
   const config = store.loadConfig();
+  const journeys = opts.journeys ?? new BunJourneyRunner();
   let meta = store.loadAsk(id);
+  const all = () => Object.keys(meta.clients);
 
   if (needsIntake(meta)) {
     const r = await runStage(store, runner, config, meta, INTAKE, undefined, opts);
     meta = r.meta;
-    if (!r.ok) return { meta, stopped: Object.fromEntries(Object.keys(meta.clients).map((c) => [c, `blocked: ${r.error}`])) };
-    if (opts.stopAfter === "intake") return { meta, stopped: Object.fromEntries(Object.keys(meta.clients).map((c) => [c, "stopped after intake"])) };
+    if (!r.ok) return finish(store, id, meta, Object.fromEntries(all().map((c) => [c, `blocked: ${r.error}`])), opts);
+    if (opts.stopAfter === "intake") return finish(store, id, meta, Object.fromEntries(all().map((c) => [c, "stopped after intake"])), opts);
   }
 
-  // Two passes: first every interactive stage (while the user is at the keyboard),
-  // then everything that runs on its own.
   const stopped: Record<string, string> = {};
-  for (const interactiveOnly of [true, false]) {
-    for (const client of Object.keys(meta.clients)) {
-      if (stopped[client]) continue;
-      for (;;) {
-        const progress = meta.clients[client]!;
-        if (progress.blocked) {
-          stopped[client] = `blocked at ${progress.stage}`;
-          break;
-        }
-        if (progress.stage === "done") {
-          stopped[client] = "done";
-          break;
-        }
-        const stage = progress.stage;
-        if (stage === "review" || stage === "qa") {
-          if (interactiveOnly) break;
-          const r = await runCheckRound(store, runner, config, meta, client, stage, opts);
-          meta = r.meta;
-          if (r.stop) {
-            stopped[client] = r.stop;
-            break;
-          }
-          if (opts.stopAfter === stage) {
-            stopped[client] = `stopped after ${stage}`;
-            break;
-          }
-          continue;
-        }
-        const def = STAGES[stage];
-        if (!def) {
-          stopped[client] = `waiting at ${stage}: not supported by this version yet`;
-          break;
-        }
-        if (interactiveOnly && !def.interactive) break;
-        if (stage === "implementation" && !progress.baseSha) {
-          // Remember where the code was before the first round, so reviewers can see the whole change.
-          const sha = headSha(store.root);
-          if (sha) meta = store.saveAsk({ ...meta, clients: { ...meta.clients, [client]: { ...progress, baseSha: sha } } });
-        }
-        const r = await runStage(store, runner, config, meta, def, client, opts);
-        meta = r.meta;
-        if (!r.ok) {
-          stopped[client] = `blocked at ${def.stage}: ${r.error}`;
-          break;
-        }
-        if (opts.stopAfter === def.stage) {
-          stopped[client] = `stopped after ${def.stage}`;
-          break;
-        }
+
+  // 1. Interactive stages, for every client, while the user is here.
+  for (const client of all()) {
+    for (;;) {
+      const progress = meta.clients[client]!;
+      if (progress.blocked) {
+        stopped[client] = `blocked at ${progress.stage}`;
+        break;
+      }
+      const def = STAGES[progress.stage];
+      if (!def?.interactive || !def.perClient) break;
+      const r = await runStage(store, runner, config, meta, def, client, opts);
+      meta = r.meta;
+      if (!r.ok) {
+        stopped[client] = `blocked at ${def.stage}: ${r.error}`;
+        break;
+      }
+      if (opts.stopAfter === def.stage) {
+        stopped[client] = `stopped after ${def.stage}`;
+        break;
       }
     }
   }
+
+  // 2. Everything that runs on its own, until nothing moves.
+  for (let moved = true; moved; ) {
+    moved = false;
+
+    // The shared journeys: once per iteration, when every active client has reached them.
+    const active = all().filter((c) => meta.clients[c]!.stage !== "done");
+    if (!journeysWritten(meta) && active.length > 0 && active.every((c) => isAtOrAfter(meta.clients[c]!.stage, "journeys") && !stopped[c])) {
+      const r = await runStage(store, runner, config, meta, JOURNEYS, undefined, opts);
+      meta = r.meta;
+      moved = true;
+      if (!r.ok) {
+        for (const c of active) stopped[c] = `blocked at journeys: ${r.error}`;
+        break;
+      }
+      if (opts.stopAfter === "journeys") {
+        for (const c of active) stopped[c] = "stopped after journeys";
+        break;
+      }
+    }
+
+    for (const client of all()) {
+      for (;;) {
+        if (stopped[client]) break;
+        const progress = meta.clients[client]!;
+        const stage = progress.stage;
+        if (progress.blocked) {
+          stopped[client] = `blocked at ${stage}`;
+          break;
+        }
+        // Done, waiting at parity, or waiting for this iteration's journeys (or its own interactive stage).
+        if (stage === "done" || stage === "parity" || !journeysWritten(meta) || !isAtOrAfter(stage, "analysis")) break;
+
+        moved = true;
+        if (stage === "gate") {
+          const r = runGate(store, config, meta, client, journeys);
+          meta = r.meta;
+          if (r.stop) stopped[client] = r.stop;
+        } else if (stage === "review" || stage === "qa") {
+          const r = await runCheckRound(store, runner, config, meta, client, stage, opts);
+          meta = r.meta;
+          if (r.stop) stopped[client] = r.stop;
+        } else {
+          const def = STAGES[stage];
+          if (!def) {
+            stopped[client] = `waiting at ${stage}: not supported by this version yet`;
+            break;
+          }
+          if (stage === "implementation" && !progress.baseSha) {
+            // Remember where the code was before the iteration's first round, so reviewers see the whole change.
+            const sha = headSha(store.root);
+            if (sha) meta = store.saveAsk({ ...meta, clients: { ...meta.clients, [client]: { ...progress, baseSha: sha } } });
+          }
+          const r = await runStage(store, runner, config, meta, def, client, opts);
+          meta = r.meta;
+          if (!r.ok) stopped[client] = `blocked at ${def.stage}: ${r.error}`;
+        }
+        if (!stopped[client] && opts.stopAfter === stage) stopped[client] = `stopped after ${stage}`;
+      }
+    }
+
+    // Parity: the same journeys on every client, once all of them are ready.
+    const atParity = all().filter((c) => meta.clients[c]!.stage === "parity");
+    if (atParity.length > 0 && all().every((c) => ["parity", "done"].includes(meta.clients[c]!.stage))) {
+      const r = runParity(store, config, meta, journeys);
+      meta = r.meta;
+      Object.assign(stopped, r.stopped);
+      moved = true;
+    }
+  }
+
+  for (const c of all()) {
+    if (stopped[c]) continue;
+    const stage = meta.clients[c]!.stage;
+    stopped[c] =
+      stage === "done" ? "done"
+      : stage === "parity" ? "waiting at parity for the other clients"
+      : !journeysWritten(meta) ? "waiting for the journeys stage"
+      : `waiting at ${stage}`;
+  }
+  return finish(store, id, meta, stopped, opts);
+}
+
+const isAtOrAfter = (stage: Stage, than: Stage) => Stage.options.indexOf(stage) >= Stage.options.indexOf(than);
+
+function finish(store: ProjectStore, id: AskId, meta: AskMeta, stopped: Record<string, string>, opts: EngineOptions): AdvanceResult {
   if (Object.values(meta.clients).every((p) => p.stage === "done") && store.loadEvents(id).at(-1)?.type !== "ask.completed") {
     store.appendEvent(id, { type: "ask.completed" });
   }

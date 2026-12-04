@@ -32,6 +32,14 @@ export function defaultContent(run: RoleRun, output: string): string {
     const clients = /Clients in this project: ([^\n.]+)/.exec(run.task)?.[1]?.split(", ") ?? ["web"];
     return doc(`title: Stub ask\ntrack: full\nclients: [${clients.join(", ")}]`, "Stub tech note");
   }
+  if (output.endsWith("journeys.md")) {
+    // The files the header lists must exist, so the stub writes them too.
+    for (const f of ["contract/Stub.json", "journeys/stub.test.ts", "journeys/fixtures/stub.json"]) {
+      mkdirSync(dirname(join(run.cwd, f)), { recursive: true });
+      writeFileSync(join(run.cwd, f), f.endsWith(".json") ? "{}\n" : "// Written by StubRunner.\n");
+    }
+    return doc(`contracts:\n  - "contract/Stub.json"\njourneys:\n  - "journeys/stub.test.ts"\nfixtures:\n  - "journeys/fixtures/stub.json"`, "Stub journeys");
+  }
   if (output.endsWith("design/design.md")) return doc(`client: ${run.client}\napproved: true\nmockups: []`, "Stub design");
   if (output.endsWith("implementation-detail.md")) return doc(`client: ${run.client}\nsteps: 3`, "Stub implementation detail");
   const devRound = /\/dev\/round-(\d+)\.md$/.exec(output)?.[1];
