@@ -1,12 +1,6 @@
 {
   "allowedTools": [
-    "Bash(npm install *)",
-    "Bash(npm ci *)",
-    "Bash(npm run *)",
-    "Bash(npm test *)",
-    "Bash(npx tsc *)",
-    "Bash(npx vitest *)",
-    "Bash(npx playwright *)",
-    "Bash(node *)"
+    "Bash(bun *)",
+    "Bash(bunx *)"
   ]
 }

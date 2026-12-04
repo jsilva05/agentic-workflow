@@ -237,10 +237,10 @@ describe("allowed tools", () => {
     ProjectConfig.parse({ toolkitVersion: "0.1.0", name: "demo", clients: { web: { path: "web", ...(extra && { allowedTools: extra }) } } });
 
   it("gives a client's roles the plugin's commands plus the project's, without duplicates", () => {
-    const tools = allowedToolsFor(config(["Bash(make *)", "Bash(npm run *)"]), "web");
-    expect(tools).toContain("Bash(npm run *)");
+    const tools = allowedToolsFor(config(["Bash(make *)", "Bash(bunx *)"]), "web");
+    expect(tools).toContain("Bash(bunx *)");
     expect(tools).toContain("Bash(make *)");
-    expect(tools.filter((t) => t === "Bash(npm run *)")).toHaveLength(1);
+    expect(tools.filter((t) => t === "Bash(bunx *)")).toHaveLength(1);
   });
 
   it("gives roles without a client nothing extra", () => {
@@ -252,19 +252,19 @@ describe("allowed tools", () => {
     await newAsk(store, runner, "Share a list by link", { commit: false });
     expect(runner.runs.some((r) => r.role === "developer" && r.client === "web")).toBe(true);
     for (const run of runner.runs) {
-      if (run.client) expect(run.allowedTools).toContain("Bash(npm test *)");
+      if (run.client) expect(run.allowedTools).toContain("Bash(bun *)");
       else expect(run.allowedTools).toEqual([]);
     }
     // ...and is recorded, so a refused command can be explained from the history.
     const started = store.loadEvents("ASK-1").filter((e) => e.type === "stage.started");
-    expect(started.find((e) => e.role === "developer")).toMatchObject({ allowedTools: expect.arrayContaining(["Bash(npm test *)"]) });
+    expect(started.find((e) => e.role === "developer")).toMatchObject({ allowedTools: expect.arrayContaining(["Bash(bun *)"]) });
     expect(started.find((e) => e.role === "architect")).not.toHaveProperty("allowedTools");
   });
 
   it("passes each rule as its own --allowedTools argument", () => {
-    expect(allowedToolsArgs({ allowedTools: ["Bash(npm run *)", "Bash(node *)"] })).toEqual([
+    expect(allowedToolsArgs({ allowedTools: ["Bash(bunx *)", "Bash(node *)"] })).toEqual([
       "--allowedTools",
-      "Bash(npm run *)",
+      "Bash(bunx *)",
       "--allowedTools",
       "Bash(node *)",
     ]);

@@ -8,7 +8,14 @@
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": [
+      "bun"
+    ]
   },
-  "include": ["src", "test", "evals/run.ts"]
+  "include": [
+    "src",
+    "test",
+    "evals/run.ts",
+    "scripts"
+  ]
 }

@@ -1,2 +1,3 @@
 ## Platform notes: Android
-- Install a debug build on an emulator and drive it with a mobile automation MCP server (e.g. mobile-mcp) or adb if one is configured. If no emulator or tool is available, report that as blocking rather than guessing.
+- Walk the app with `android/cli/build/install/cli/bin/cli --fixtures journeys/fixtures/<name>.json` (build it with `android/gradlew -p android :cli:installDist`).
+- For visual checks, install a debug build on an emulator and drive it with a mobile automation MCP server (e.g. mobile-mcp) if one is configured; if not, report visual checks as not done rather than guessing.
