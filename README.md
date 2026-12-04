@@ -7,6 +7,18 @@ An orchestrator that runs a team of Claude Code roles (Architect, Designer, Anal
 ## Architecture of the apps it builds
 Every app follows **Reflex**, Shopify's architecture for apps built by agents ([shopify.engineering/reflex](https://shopify.engineering/reflex)): a Core with no UI (Elm-style ViewModels, services behind protocols, navigation as state), a JSON contract per screen, a headless CLI (`ls`, `do <Action>`) that drives the app without a device, and **one journey test suite that runs against web, iOS and Android**. One repository per app: `web/` (TypeScript + React), `ios/` (Swift + SwiftUI), `android/` (Kotlin + Compose), `journeys/` (Bun), `contract/`. The roles learn it from four skills: `core:reflex` and one per platform.
 
+## Pipeline
+```
+intake ─▶ design ─▶ journeys ─▶ analysis ─▶ implementation ─▶ gate ─▶ review ─▶ qa ─▶ parity ─▶ done
+Architect  Designer   QA, once    Analyst    Developer, round N   ▲  Reviewers  explor.  all clients
+           per client  per ask    per client per client           │  per client (opt.)   at once
+                                                                   └─ any failure: back to the Developer
+```
+- **journeys** (once per ask, and again on every iteration): QA writes the screen contracts (`contract/`), journey tests and fixtures (`journeys/`) from the tech note and every client's design, before any client is planned. Every client waits for it.
+- **gate**: after each Developer round, the orchestrator runs `bun run --cwd journeys test:<client>` itself. A failure goes straight back to the Developer with the output, before any reviewer is paid for.
+- **parity**: once every client is ready, the orchestrator runs the journeys on all of them. A client that fails goes back to its Developer with the output; the others wait. The ask is done when they all pass.
+- `change` skips design; `fix` also skips analysis. Gate and parity failures count toward `loops.maxRounds` like review findings.
+
 ## Pieces
 | Piece | Where |
 | --- | --- |
@@ -20,7 +32,7 @@ Every app follows **Reflex**, Shopify's architecture for apps built by agents ([
 | `models.<role>` | Pro profile (Opus for the Architect, Sonnet elsewhere) | Model per role |
 | `loops.maxRounds` | 3 | Developer rounds before an ask escalates to you |
 | `review.secondReviewer` | `full-track` | When reviewer B runs: `full-track`, `always`, `never` |
-| `qa.exploratory` | `false` | Also run exploratory QA (drives the app) |
+| `qa.exploratory` | `true` | Run exploratory QA per client after review. It walks the app through the CLI, so it needs no device; turn it off to save one role run per client per round |
 | `clients.<id>.allowedTools` | none | Extra commands that client's roles may run, e.g. `["Bash(make *)"]` |
 
 Headless roles have no one to approve a command, so they may only run read-only commands plus an allowlist: the client plugin's `plugins/<client>/permissions.json` (its build and test tools, e.g. `npm run *` for web) and `clients.<id>.allowedTools`. Rules use Claude Code's permission syntax and are passed with `--allowedTools`.

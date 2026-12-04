@@ -56,6 +56,17 @@ export const ImplementationDetailHeader = z.object({
 });
 export type ImplementationDetailHeader = z.infer<typeof ImplementationDetailHeader>;
 
+/** Header of `journeys.md`, written by QA once per ask before any client is planned. Paths are relative to the project root. */
+export const JourneysHeader = z.object({
+  /** Screen contract files written or changed, e.g. contract/ShareDialog.json. */
+  contracts: z.array(z.string()).default([]),
+  /** Journey test files written or changed, e.g. journeys/share.test.ts. */
+  journeys: z.array(z.string()).min(1),
+  /** Fixture files written or changed. */
+  fixtures: z.array(z.string()).default([]),
+});
+export type JourneysHeader = z.infer<typeof JourneysHeader>;
+
 /** Header of `<client>/dev/round-N.md`, written by the Developer after each round. */
 export const DevReportHeader = z.object({
   client: ClientId,

@@ -54,13 +54,14 @@ export interface StageRun {
 
 export interface LoopRound {
   client: ClientId;
-  loop: "review" | "qa";
+  loop: "review" | "qa" | "gate" | "parity";
   round: number;
   iteration: number;
   verdict: "pass" | "changes_requested";
   blockingFindings: number;
   at: string;
-  reports: { role: RoleId; path: string; verdict: string }[];
+  /** The role reports of a review or QA round; for the journeys gate and parity, the orchestrator's log. */
+  reports: { role: RoleId | "orchestrator"; path: string; verdict: string }[];
 }
 
 export interface UsageTotals {
@@ -209,9 +210,12 @@ export function askView(store: ProjectStore, id: AskId): AskView {
             verdict: e.verdict,
             blockingFindings: e.blockingFindings,
             at: e.ts,
-            reports: runs
-              .filter((r) => r.client === e.client && r.stage === e.loop && r.round === e.round && r.status === "done")
-              .flatMap((r) => r.deliverables.map((path) => ({ role: r.role, path, verdict: verdictOf(path) }))),
+            reports:
+              e.loop === "gate" || e.loop === "parity"
+                ? [{ role: "orchestrator" as const, path: `${e.client}/journeys/${e.loop}-round-${e.round}.txt`, verdict: e.verdict === "pass" ? "pass" : "fail" }]
+                : runs
+                    .filter((r) => r.client === e.client && r.stage === e.loop && r.round === e.round && r.status === "done")
+                    .flatMap((r) => r.deliverables.map((path) => ({ role: r.role, path, verdict: verdictOf(path) }))),
           },
         ]
       : [],

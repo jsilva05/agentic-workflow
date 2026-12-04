@@ -129,7 +129,11 @@
 <div id="tip"></div>
 <script>
 "use strict";
-const TRACKS = { full: ["design", "analysis", "implementation", "review", "qa", "done"], change: ["analysis", "implementation", "review", "qa", "done"], fix: ["implementation", "review", "qa", "done"] };
+const TRACKS = {
+  full: ["design", "journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"],
+  change: ["journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"],
+  fix: ["journeys", "implementation", "gate", "review", "qa", "parity", "done"],
+};
 const state = { project: null, ask: null, askJson: "", projectJson: "", tab: "timeline", file: null };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -265,9 +269,9 @@ function rounds() {
   const a = state.ask;
   if (!a.rounds.length) return `<p class="empty">No review or QA rounds yet.</p>`;
   const clients = [...new Set(a.rounds.map((r) => r.client))];
-  return clients.map((c) => `<h3>${esc(c)}</h3><table class="grid"><thead><tr><th>Round</th><th>Loop</th><th>Iteration</th><th>Reports</th><th class="num">Blocking</th><th>Result</th></tr></thead><tbody>${a.rounds
+  return clients.map((c) => `<h3>${esc(c)}</h3><table class="grid"><thead><tr><th>Round</th><th>Check</th><th>Iteration</th><th>Reports</th><th class="num">Blocking</th><th>Result</th></tr></thead><tbody>${a.rounds
     .filter((r) => r.client === c)
-    .map((r) => `<tr><td>${r.round}</td><td>${esc(r.loop)}</td><td>${r.iteration}</td>
+    .map((r) => `<tr><td>${r.round}</td><td>${esc({ gate: "journeys gate", parity: "parity", review: "review", qa: "QA" }[r.loop] ?? r.loop)}</td><td>${r.iteration}</td>
       <td>${r.reports.map((p) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0">${verdictChip(p.verdict)} <button class="file-btn" data-file="${esc(p.path)}">${esc(p.role)}</button></div>`).join("")}</td>
       <td class="num">${r.blockingFindings}</td><td>${verdictChip(r.verdict)}</td></tr>`)
     .join("")}</tbody></table>`).join("");

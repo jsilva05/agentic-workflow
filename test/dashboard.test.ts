@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { PassingJourneyRunner } from "../src/pipeline/journeys.js";
+const passing = new PassingJourneyRunner();
 import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -48,7 +50,7 @@ describe("dashboard views", () => {
     git("config", "user.name", "t");
     initProject(root, { name: "demo", clients: { web: "web" } }, loadToolkit());
     const store = new ProjectStore(root);
-    await newAsk(store, new StubRunner(), "x", { commit: true, stopAfter: "intake" });
+    await newAsk(store, new StubRunner(), "x", { journeys: passing, commit: true, stopAfter: "intake" });
 
     const v = askView(store, "ASK-1");
     expect(v.commits.map((c) => c.message)).toContain("ASK-1: intake");

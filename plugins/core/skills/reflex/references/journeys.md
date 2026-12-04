@@ -11,20 +11,7 @@ bun run --cwd journeys parity                    # every platform in turn; fails
 ```
 Build the iOS and Android CLIs first (see `protocol.md`); `parity` does it for you. The scripts set `REFLEX_PLATFORM` themselves: run them as shown rather than prefixing an environment variable, which headless roles' permissions don't allow.
 
-`journeys/package.json`:
-```json
-{
-  "name": "journeys",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test:web": "REFLEX_PLATFORM=web bun test",
-    "test:ios": "swift build -c release --package-path ../ios && REFLEX_PLATFORM=ios bun test",
-    "test:android": "../android/gradlew -p ../android -q :cli:installDist && REFLEX_PLATFORM=android bun test",
-    "parity": "bun run test:web && bun run test:ios && bun run test:android"
-  }
-}
-```
+The scripts live in `journeys/package.json`; the SDK's code is in `sdk.md`.
 
 ## The SDK (`journeys/sdk.ts`)
 

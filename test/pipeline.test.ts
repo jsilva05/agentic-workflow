@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { PassingJourneyRunner } from "../src/pipeline/journeys.js";
+const passing = new PassingJourneyRunner();
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,7 +38,7 @@ const steps = (r: StubRunner) => r.runs.map((x) => `${x.role}${x.client ? `/${x.
 describe("intake", () => {
   it("runs the Architect interactively with only the overview as input", async () => {
     const runner = stub();
-    await newAsk(store, runner, "Share a list by link", { commit: false, stopAfter: "intake" });
+    await newAsk(store, runner, "Share a list by link", { journeys: passing, commit: false, stopAfter: "intake" });
 
     const run = runner.runs[0]!;
     expect(run).toMatchObject({ role: "architect", model: "opus", interactive: true, cwd: root });
@@ -49,15 +51,15 @@ describe("intake", () => {
   });
 
   it("takes title, track and clients from the tech note", async () => {
-    const { meta } = await newAsk(store, stub({ "tech-note.md": techNote("change") }), "x", { commit: false, stopAfter: "intake" });
+    const { meta } = await newAsk(store, stub({ "tech-note.md": techNote("change") }), "x", { journeys: passing, commit: false, stopAfter: "intake" });
     expect(meta).toMatchObject({ id: "ASK-1", title: "Share by link", track: "change" });
-    expect(meta.clients).toEqual({ web: { stage: "analysis", round: 0, blocked: false } });
+    expect(meta.clients).toEqual({ web: { stage: "journeys", round: 0, blocked: false } });
     expect(store.loadEvents("ASK-1").map((e) => e.type)).toEqual(["ask.created", "stage.started", "track.set", "stage.completed"]);
   });
 
   it("numbers asks one after another", async () => {
-    await newAsk(store, stub(), "first", { commit: false, stopAfter: "intake" });
-    const { meta } = await newAsk(store, stub(), "second", { commit: false, stopAfter: "intake" });
+    await newAsk(store, stub(), "first", { journeys: passing, commit: false, stopAfter: "intake" });
+    const { meta } = await newAsk(store, stub(), "second", { journeys: passing, commit: false, stopAfter: "intake" });
     expect(meta.id).toBe("ASK-2");
   });
 
@@ -67,7 +69,7 @@ describe("intake", () => {
     ["bad track", () => doc("title: X\ntrack: huge\nclients: [web]"), /track/],
     ["unknown client", () => doc("title: X\ntrack: fix\nclients: [ios]"), /not in this project: ios/],
   ])("blocks every client when the Architect leaves %s", async (_, content, error) => {
-    const { meta, stopped } = await newAsk(store, stub({ "tech-note.md": content }), "x", { commit: false });
+    const { meta, stopped } = await newAsk(store, stub({ "tech-note.md": content }), "x", { journeys: passing, commit: false });
     expect(stopped.web).toMatch(error);
     expect(Object.values(meta.clients).every((c) => c.blocked && c.stage === "intake")).toBe(true);
     expect(store.loadEvents(meta.id).at(-1)?.type).toBe("stage.failed");
@@ -75,60 +77,77 @@ describe("intake", () => {
 
   it("blocks instead of crashing when Claude Code can't be started", async () => {
     const runner = { run: () => Promise.reject(new Error('"claude" not found')) };
-    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+    const { meta, stopped } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(stopped.web).toMatch(/not found/);
     expect(meta.clients.web?.blocked).toBe(true);
   });
 });
 
 describe("tracks", () => {
-  it("full: all designs first (you're at the keyboard), then each client's build, review and QA in turn", async () => {
+  it("full: all designs first (you're at the keyboard), then the shared journeys once, then each client's build, review and exploratory QA, then parity", async () => {
     const runner = stub({ "tech-note.md": techNote("full", "[web, android]") });
-    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+    const journeys = new PassingJourneyRunner();
+    const { meta, stopped } = await newAsk(store, runner, "x", { journeys, commit: false });
 
     expect(steps(runner)).toEqual([
-      "architect", "designer/web", "designer/android",
-      "analyst/web", "developer/web", "reviewer-a/web", "reviewer-b/web", "qa-automation/web",
-      "analyst/android", "developer/android", "reviewer-a/android", "reviewer-b/android", "qa-automation/android",
+      "architect",
+      "designer/web",
+      "designer/android",
+      "qa-automation",
+      "analyst/web",
+      "developer/web",
+      "reviewer-a/web",
+      "reviewer-b/web",
+      "qa-exploratory/web",
+      "analyst/android",
+      "developer/android",
+      "reviewer-a/android",
+      "reviewer-b/android",
+      "qa-exploratory/android",
     ]);
-    expect(runner.runs.slice(0, 4).map((r) => r.interactive)).toEqual([true, true, true, false]);
-    expect(meta.clients.web).toMatchObject({ stage: "done", round: 1, blocked: false });
+    // The gate after each client's round, then parity on both.
+    expect(journeys.calls).toEqual(["web", "android", "web", "android"]);
     expect(stopped).toEqual({ web: "done", android: "done" });
+    expect(Object.values(meta.clients).map((c) => c.stage)).toEqual(["done", "done"]);
     expect(store.loadEvents("ASK-1").at(-1)?.type).toBe("ask.completed");
   });
 
   it("passes on only the previous deliverables, never more", async () => {
     const runner = stub({ "tech-note.md": techNote("full") });
-    await newAsk(store, runner, "x", { commit: false });
-    const [, designer, analyst, developer] = runner.runs; // tech note lists web only
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    const [, designer, journeys, analyst, developer] = runner.runs; // tech note lists web only
 
     expect(designer!.inputs).toEqual(["asks/ASK-1/tech-note.md", ".agentic/overview.md"]);
+    // QA writes the shared journeys from the spec and every client's design.
+    expect(journeys).toMatchObject({ role: "qa-automation", inputs: ["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", ".agentic/overview.md"] });
+    expect(journeys!.client).toBeUndefined();
     expect(analyst!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", ".agentic/overview.md"]);
     expect(developer!.inputs).toEqual(["asks/ASK-1/web/implementation-detail.md", "asks/ASK-1/tech-note.md"]);
     expect(developer!.outputs).toEqual(["asks/ASK-1/web/dev/round-1.md"]);
     expect(developer!.task).toContain("The web code is in web/");
+    expect(developer!.task).toContain("bun run --cwd journeys test:web");
   });
 
   it("change: skips design", async () => {
     const runner = stub({ "tech-note.md": techNote("change") });
-    await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner)).toEqual(["architect", "analyst/web", "developer/web", "reviewer-a/web", "qa-automation/web"]);
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst/web", "developer/web", "reviewer-a/web", "qa-exploratory/web"]);
     expect(runner.runs[1]!.inputs).not.toContain("asks/ASK-1/web/design/design.md");
   });
 
   it("fix: goes straight to the Developer, who works from the tech note", async () => {
     const runner = stub({ "tech-note.md": techNote("fix") });
-    await newAsk(store, runner, "x", { commit: false });
-    expect(steps(runner)).toEqual(["architect", "developer/web", "reviewer-a/web", "qa-automation/web"]);
-    expect(runner.runs[1]!.inputs).toEqual(["asks/ASK-1/tech-note.md"]);
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer/web", "reviewer-a/web", "qa-exploratory/web"]);
+    expect(runner.runs[2]!.inputs).toEqual(["asks/ASK-1/tech-note.md"]);
   });
 
   it("uses the project's model overrides", async () => {
     const config = store.loadConfig();
     writeFileSync(join(root, ".agentic/config.json"), JSON.stringify({ ...config, models: { developer: "opus" } }));
     const runner = stub({ "tech-note.md": techNote("fix") });
-    await newAsk(store, runner, "x", { commit: false });
-    expect(runner.runs[1]).toMatchObject({ role: "developer", model: "opus" });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+    expect(runner.runs[2]).toMatchObject({ role: "developer", model: "opus" });
   });
 });
 
@@ -138,10 +157,12 @@ describe("blocking and resuming", () => {
       "tech-note.md": techNote("change", "[web, android]"),
       "web/implementation-detail.md": () => doc("client: android\nsteps: 2"),
     });
-    const { meta, stopped } = await newAsk(store, runner, "x", { commit: false });
+    const { meta, stopped } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(stopped.web).toMatch(/blocked at analysis: .*expected "web"/);
     expect(meta.clients.web).toMatchObject({ stage: "analysis", blocked: true });
-    expect(meta.clients.android?.stage).toBe("done");
+    // Android is finished, but parity waits for web.
+    expect(meta.clients.android?.stage).toBe("parity");
+    expect(stopped.android).toBe("waiting at parity for the other clients");
   });
 
   it("blocks when the Developer reports blocked, and resumes with run once fixed", async () => {
@@ -151,21 +172,21 @@ describe("blocking and resuming", () => {
       "dev/round-1.md": (run) =>
         doc(`client: ${run.client}\nround: 1\nstatus: ${blocked ? "blocked" : "done"}\nblockers: [API key missing]`),
     });
-    const first = await newAsk(store, runner, "x", { commit: false });
+    const first = await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(first.stopped.web).toMatch(/Developer is blocked: API key missing/);
 
     blocked = false;
-    const second = await runAsk(store, runner, "ASK-1", { commit: false });
+    const second = await runAsk(store, runner, "ASK-1", { journeys: passing, commit: false });
     expect(second.meta.clients.web).toMatchObject({ stage: "done", round: 1, blocked: false });
-    expect(steps(runner)).toEqual(["architect", "developer/web", "developer/web", "reviewer-a/web", "qa-automation/web"]);
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "developer/web", "developer/web", "reviewer-a/web", "qa-exploratory/web"]);
   });
 
   it("re-runs intake when it was blocked", async () => {
     let written = false;
     const runner = stub({ "tech-note.md": () => (written ? techNote("fix")() : undefined) });
-    await newAsk(store, runner, "x", { commit: false });
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
     written = true;
-    const { meta } = await runAsk(store, runner, "ASK-1", { commit: false, stopAfter: "intake" });
+    const { meta } = await runAsk(store, runner, "ASK-1", { journeys: passing, commit: false, stopAfter: "intake" });
     expect(meta.track).toBe("fix");
   });
 });
@@ -185,16 +206,19 @@ describe("git", () => {
       },
     });
 
-    await newAsk(store, runner, "x", { commit: true });
+    await newAsk(store, runner, "x", { journeys: passing, commit: true });
 
     expect(git("log", "--format=%s").split("\n")).toEqual([
       "ASK-1: history",
-      "ASK-1: qa round 1 automation (web)",
+      "ASK-1: qa round 1 exploratory (web)",
       "ASK-1: review round 1 by reviewer-a (web)",
       "ASK-1: implementation round 1 (web)",
+      "ASK-1: journeys",
       "ASK-1: intake",
     ]);
     expect(git("show", "--name-only", "--format=", "HEAD~3")).toContain("web/app.js");
+    // The journeys stage commits the shared contracts and journeys with its deliverable.
+    expect(git("show", "--name-only", "--format=", "HEAD~4")).toContain("journeys/stub.test.ts");
     // The whole history is committed: nothing is left behind in the ask folder.
     expect(git("status", "--porcelain", "--", "asks/ASK-1")).toBe("");
     expect(store.loadEvents("ASK-1").map((e) => e.type)).not.toContain("commit.created");
@@ -204,7 +228,7 @@ describe("git", () => {
 describe("status", () => {
   it("summarises asks and shows one ask's history", async () => {
     expect(summary(store)).toMatch(/No asks yet/);
-    await newAsk(store, stub(), "Share a list by link", { commit: false, stopAfter: "intake" });
+    await newAsk(store, stub(), "Share a list by link", { journeys: passing, commit: false, stopAfter: "intake" });
 
     expect(summary(store)).toContain("ASK-1   full   Stub ask");
     expect(summary(store)).toContain("web: design · android: design");
@@ -249,7 +273,7 @@ describe("allowed tools", () => {
 
   it("reaches every client role run", async () => {
     const runner = stub({ "tech-note.md": techNote("change") });
-    await newAsk(store, runner, "Share a list by link", { commit: false });
+    await newAsk(store, runner, "Share a list by link", { journeys: passing, commit: false });
     expect(runner.runs.some((r) => r.role === "developer" && r.client === "web")).toBe(true);
     for (const run of runner.runs) {
       if (run.client) expect(run.allowedTools).toContain("Bash(bun *)");

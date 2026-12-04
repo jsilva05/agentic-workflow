@@ -42,10 +42,10 @@ export const ProjectConfig = z.object({
     .default({ secondReviewer: "full-track" }),
   qa: z
     .object({
-      /** Exploratory QA drives the running app; off by default on Pro (you can do it yourself). */
-      exploratory: z.boolean().default(false),
+      /** Exploratory QA per client, after review. It walks the app through the CLI (no device), so it's on by default. */
+      exploratory: z.boolean().default(true),
     })
-    .default({ exploratory: false }),
+    .default({ exploratory: true }),
 });
 export type ProjectConfig = z.infer<typeof ProjectConfig>;
 

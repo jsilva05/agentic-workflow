@@ -24,6 +24,9 @@ const Usage = z.object({
 });
 export type Usage = z.infer<typeof Usage>;
 
+/** Rounds that can send a client back to the Developer: reviews, QA, the journeys gate and the parity run. */
+const Loop = z.enum(["review", "qa", "gate", "parity"]);
+
 export const AgenticEvent = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("ask.created"), title: z.string(), request: z.string() }),
   /** `orchestrator iterate`: the ask reopens with a change, and waits for the Architect. */
@@ -56,13 +59,13 @@ export const AgenticEvent = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("loop.round"),
-    loop: z.enum(["review", "qa"]),
+    loop: Loop,
     client: ClientId,
     round: z.number().int().min(1),
     verdict: z.enum(["pass", "changes_requested"]),
     blockingFindings: z.number().int().min(0),
   }),
-  z.object({ ...base, type: z.literal("loop.escalated"), loop: z.enum(["review", "qa"]), client: ClientId, rounds: z.number().int().min(1) }),
+  z.object({ ...base, type: z.literal("loop.escalated"), loop: Loop, client: ClientId, rounds: z.number().int().min(1) }),
   z.object({ ...base, type: z.literal("decision.recorded"), summary: z.string(), role: RoleId }),
   /** No longer written (it always landed after its own commit); kept so older histories still parse. Read commits from git. */
   z.object({ ...base, type: z.literal("commit.created"), sha: z.string().regex(/^[0-9a-f]{7,40}$/), message: z.string() }),
