@@ -320,6 +320,10 @@ async function openFile(path) {
   const raw = `/api/asks/${encodeURIComponent(id)}/raw/${path.split("/").map(encodeURIComponent).join("/")}`;
   viewer.innerHTML = `<header><code>${esc(path)}</code><a href="${raw}" target="_blank" rel="noreferrer">Raw</a><button data-close>Close</button></header><div class="body">Loading…</div>`;
   const body = viewer.querySelector(".body");
+  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(path)) {
+    body.innerHTML = `<img src="${raw}" alt="${esc(path)}" style="max-width:100%;margin:16px 0">`;
+    return;
+  }
   if (path.endsWith(".html")) {
     body.style.padding = "0";
     // The server sandboxes /raw with a CSP header (scripts run, no same-origin access).

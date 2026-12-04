@@ -79,6 +79,8 @@ export function initProject(root: string, opts: InitOptions, toolkit: Toolkit): 
   write(join(AGENTIC_DIR, OVERVIEW_FILE), overviewTemplate(config.name), false);
   write(join(AGENTIC_DIR, ROLE_OVERRIDES_DIR, "README.md"), ROLES_README, false);
   write(join(ASKS_DIR, ".gitkeep"), "", false);
+  // `orchestrator render` writes screenshots here for roles to look at; they're not history.
+  write(join(AGENTIC_DIR, ".gitignore"), "renders/\n", false);
 
   const settingsPath = join(".claude", "settings.json");
   const { content, plugins } = mergeSettings(join(root, settingsPath), Object.keys(config.clients), toolkit, opts.companions ?? true);

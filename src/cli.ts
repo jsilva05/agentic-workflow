@@ -14,6 +14,7 @@ import {
 } from "./formats/index.js";
 import { runDashboard, type DashboardFlags } from "./commands/dashboard-cli.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
+import { runRender, type RenderFlags } from "./commands/render-cli.js";
 import { runIterate, runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
@@ -96,6 +97,16 @@ program
   .option("--port <port>", "port to listen on", "4317")
   .option("--idle-exit <minutes>", "stop after this many minutes with no page open")
   .action(withErrors((flags: DashboardFlags) => runDashboard(flags)));
+
+program
+  .command("render")
+  .description("Screenshot HTML files or URLs in headless Chromium, so a role can see what it built")
+  .argument("<targets...>", "HTML files or http(s) URLs")
+  .option("-C, --project <dir>", "project folder (renders go to its .agentic/renders/)", ".")
+  .option("--widths <px>", "viewport widths, comma-separated", "375,1280")
+  .option("--dark", "also render with prefers-color-scheme: dark")
+  .option("--out <dir>", "folder for the PNGs")
+  .action(withErrors((targets: string[], flags: RenderFlags) => runRender(targets, flags)));
 
 program
   .command("validate")
