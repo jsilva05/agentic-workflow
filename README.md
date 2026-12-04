@@ -81,3 +81,5 @@ bun run typecheck
 bun dev validate examples/sample-project   # run the CLI from source
 bun link                                    # put orchestrator on your PATH (~/.bun/bin), running src/ directly
 ```
+
+Dependencies, including the Bun version in `packageManager`, are kept current by [Renovate](https://docs.renovatebot.com/) (`renovate.json`): one grouped PR a week for minor and patch updates, a separate PR for each major, and a weekly lock file refresh. The eval fixture and the sample project are left alone.
