@@ -65,6 +65,8 @@ orchestrator dashboard --port 5000 -C path/to/project
 ```
 One page per ask: where each client stands, a timeline per iteration (every role run with its model, time, cost, deliverables and commit), review and QA rounds with each report's verdict, cost and tokens by stage, role and iteration, and every deliverable rendered in place (Markdown, diffs, HTML mockups in a sandbox). It only reads the project, listens on 127.0.0.1, and needs no build step. Try it on the sample: `bun dev dashboard -C examples/sample-project`.
 
+**It starts by itself.** `orchestrator new`, `run` and `iterate` start this project's dashboard in the background (or reuse it if it's already up), open it in your default browser the first time, and print its link. The Designer points you there for its mockups, and a mockup's own links between states work inside the viewer. A background dashboard stops itself an hour after its last page closes. `--no-dashboard` skips it; so does a run outside a terminal (scripts, CI) or `AGENTIC_NO_DASHBOARD=1`.
+
 `iterate` works on a finished ask or one in progress. The Architect updates the tech note in place and sets `restartFrom` per client: the earliest of design, analysis or implementation the change affects (a client never jumps ahead of where it is). Deliverables are updated in the same files, and rounds keep counting (round-3, round-4...), with `loops.maxRounds` applying per iteration. Reviewers see only the iteration's diff.
 
 ## In a project

@@ -316,13 +316,14 @@ async function openFile(path) {
   const id = state.ask.summary.id;
   let viewer = document.querySelector(".viewer");
   if (!viewer) { viewer = document.createElement("div"); viewer.className = "viewer"; document.body.append(viewer); }
-  const raw = `/api/asks/${encodeURIComponent(id)}/raw?path=${encodeURIComponent(path)}`;
+  // Path-style, so a mockup's relative links to its sibling files work inside the viewer.
+  const raw = `/api/asks/${encodeURIComponent(id)}/raw/${path.split("/").map(encodeURIComponent).join("/")}`;
   viewer.innerHTML = `<header><code>${esc(path)}</code><a href="${raw}" target="_blank" rel="noreferrer">Raw</a><button data-close>Close</button></header><div class="body">Loading…</div>`;
   const body = viewer.querySelector(".body");
   if (path.endsWith(".html")) {
     body.style.padding = "0";
     // The server sandboxes /raw with a CSP header (scripts run, no same-origin access).
-    body.innerHTML = `<iframe src="${raw}" title="${esc(path)}"></iframe>`;
+    body.innerHTML = `<iframe src="${raw}?embed" title="${esc(path)}"></iframe>`;
     return;
   }
   const f = JSON.parse(await getJson(`/api/asks/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`));
@@ -340,6 +341,14 @@ document.addEventListener("click", (ev) => {
   else if ("close" in t.dataset) { document.querySelector(".viewer")?.remove(); state.file = null; }
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelector(".viewer")?.remove(); });
+// A mockup's own links (e.g. its state switcher) arrive here from the viewer frame; load the target the same way.
+window.addEventListener("message", (ev) => {
+  const frame = document.querySelector(".viewer iframe");
+  const link = ev.data && ev.data.mockupLink;
+  if (!frame || ev.source !== frame.contentWindow || typeof link !== "string" || !state.ask) return;
+  const prefix = `/api/asks/${encodeURIComponent(state.ask.summary.id)}/raw/`;
+  if (link.startsWith(prefix)) openFile(link.slice(prefix.length).split("/").map(decodeURIComponent).join("/"));
+});
 const tip = document.getElementById("tip");
 document.addEventListener("mousemove", (ev) => {
   const row = ev.target.closest("[data-tip]");

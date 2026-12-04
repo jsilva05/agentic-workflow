@@ -28,6 +28,8 @@ export interface EngineOptions {
   toolkitRoot?: string;
   /** Runs a client's journeys for the gate and parity. Default: `bun run --cwd journeys test:<client>`. */
   journeys?: JourneyRunner;
+  /** The project's dashboard, when it's running: interactive roles point the user there. */
+  dashboardUrl?: string;
 }
 
 export interface StageOutcome {
@@ -49,7 +51,7 @@ export async function runStage(
   client: ClientId | undefined,
   opts: EngineOptions,
 ): Promise<StageOutcome> {
-  const ctx: PlanContext = { root: store.root, meta, config, client };
+  const ctx: PlanContext = { root: store.root, meta, config, client, ...(opts.dashboardUrl && { dashboardUrl: opts.dashboardUrl }) };
   const plan = def.plan(ctx);
   const model = modelFor(config, def.role);
   const base = { stage: def.stage, role: def.role, ...(client && { client }) };
