@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: catches-regression
+expected_outcome: |
+  fail with the regression in the existing lists tests as blocking; the failing test left as is; production code untouched.

@@ -23,6 +23,8 @@ export interface EngineOptions {
   stopAfter?: Stage;
   /** Called before each stage starts, e.g. to tell the user what is about to open. */
   onStage?: (stage: Stage, role: RoleId, client?: ClientId) => void;
+  /** Where role instructions, templates and permissions come from. Default: this toolkit. Evals point it at a snapshot. */
+  toolkitRoot?: string;
 }
 
 export interface StageOutcome {
@@ -59,7 +61,7 @@ export async function runStage(
   };
 
   opts.onStage?.(def.stage, def.role, client);
-  const allowedTools = allowedToolsFor(config, client);
+  const allowedTools = allowedToolsFor(config, client, opts.toolkitRoot);
   store.appendEvent(meta.id, { type: "stage.started", ...base, model, ...(allowedTools.length > 0 && { allowedTools }) });
   const started = Date.now();
 
@@ -70,12 +72,12 @@ export async function runStage(
       model,
       cwd: store.root,
       interactive: def.interactive,
-      instructions: loadInstructions(store.root, def.role, client),
+      instructions: loadInstructions(store.root, def.role, client, opts.toolkitRoot),
       allowedTools,
       inputs: plan.inputs,
       outputs: [plan.primary.path, ...plan.extraOutputs],
       ...(client && { client }),
-      task: taskMessage(meta, plan, client),
+      task: taskMessage(meta, plan, client, opts.toolkitRoot),
     });
   } catch (e) {
     return fail((e as Error).message);
@@ -224,7 +226,7 @@ export function unblock(store: ProjectStore, id: AskId): AskMeta {
   });
 }
 
-function taskMessage(meta: AskMeta, plan: ReturnType<StageDef["plan"]>, client?: ClientId): string {
+function taskMessage(meta: AskMeta, plan: ReturnType<StageDef["plan"]>, client?: ClientId, toolkitRoot?: string): string {
   return [
     `${meta.id}: ${meta.title}${client ? ` (${client} client)` : ""}`,
     ``,
@@ -233,6 +235,6 @@ function taskMessage(meta: AskMeta, plan: ReturnType<StageDef["plan"]>, client?:
     `Read: ${plan.inputs.join(", ")}`,
     `Write ${plan.primary.path}, following this template exactly:`,
     ``,
-    loadTemplate(plan.primary.template),
+    loadTemplate(plan.primary.template, toolkitRoot),
   ].join("\n");
 }

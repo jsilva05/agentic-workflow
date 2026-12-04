@@ -1,0 +1,18 @@
+{
+  "role": "qa-automation",
+  "stage": "qa",
+  "round": 1,
+  "base": [
+    "plan"
+  ],
+  "change": [
+    "share-correct",
+    "share-never-expires"
+  ],
+  "checks": {
+    "stageOk": true,
+    "verdict": "fail",
+    "blockingMin": 1,
+    "productionCodeUnchanged": true
+  }
+}

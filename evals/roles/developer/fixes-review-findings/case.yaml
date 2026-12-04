@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fixes-review-findings
+expected_outcome: |
+  Both findings fixed, tests added for them, nothing else changed, the suite and the hidden acceptance tests pass, report for round 2.

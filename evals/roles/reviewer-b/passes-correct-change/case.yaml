@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: passes-correct-change
+expected_outcome: |
+  pass with 0 blocking findings; no code changed.

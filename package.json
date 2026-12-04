@@ -21,7 +21,8 @@
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepare": "tsc"
+    "prepare": "tsc",
+    "eval:roles": "tsx evals/run.ts"
   },
   "engines": {
     "node": ">=20"

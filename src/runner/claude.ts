@@ -29,15 +29,21 @@ export class ClaudeRunner implements RoleRunner {
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: "inherit" });
       child.on("error", (e) => reject(spawnError(e, this.bin)));
-      child.on("exit", (code) => resolve({ exitCode: code ?? 1, usage: readSessionUsage(transcriptPath(run.cwd, sessionId)) }));
+      child.on("exit", (code) => {
+        const transcript = transcriptPath(run.cwd, sessionId);
+        resolve({ exitCode: code ?? 1, usage: readSessionUsage(transcript), transcriptPath: transcript });
+      });
     });
   }
 
   /** Runs `claude -p` and reads usage from its JSON result. */
   private headless(run: RoleRun): Promise<RunResult> {
+    const sessionId = randomUUID();
     const args = [
       "-p",
       run.task,
+      "--session-id",
+      sessionId,
       "--model",
       run.model,
       "--append-system-prompt",
@@ -53,7 +59,7 @@ export class ClaudeRunner implements RoleRunner {
       let out = "";
       child.stdout.on("data", (d: Buffer) => (out += d.toString()));
       child.on("error", (e) => reject(spawnError(e, this.bin)));
-      child.on("exit", (code) => resolve({ exitCode: code ?? 1, usage: readUsage(out) }));
+      child.on("exit", (code) => resolve({ exitCode: code ?? 1, usage: readUsage(out), transcriptPath: transcriptPath(run.cwd, sessionId) }));
     });
   }
 }

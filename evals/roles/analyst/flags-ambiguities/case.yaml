@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: flags-ambiguities
+expected_outcome: |
+  A valid plan that records both unclear points under Risks as open points instead of silently deciding them.

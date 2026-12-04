@@ -26,6 +26,8 @@ export interface RunResult {
   /** Process exit code (0 = ok). The orchestrator still checks the outputs exist. */
   exitCode: number;
   usage?: Usage;
+  /** Claude Code's transcript of the run, when the runner knows where it is. */
+  transcriptPath?: string;
 }
 
 /** Runs one role in a fresh process. Swappable so the pipeline can be tested without Claude. */

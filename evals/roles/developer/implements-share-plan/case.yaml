@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: implements-share-plan
+expected_outcome: |
+  A done report with an accurate filesChanged, code in share.ts in the style of lists.ts, and a passing suite, including the spec's hidden acceptance tests.

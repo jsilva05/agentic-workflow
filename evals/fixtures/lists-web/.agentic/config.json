@@ -1,0 +1,19 @@
+{
+  "toolkitVersion": "0.1.0",
+  "name": "lists",
+  "clients": {
+    "web": {
+      "path": "web"
+    }
+  },
+  "models": {},
+  "loops": {
+    "maxRounds": 3
+  },
+  "review": {
+    "secondReviewer": "full-track"
+  },
+  "qa": {
+    "exploratory": false
+  }
+}
