@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { askView, pairRuns, projectView } from "../src/commands/dashboard.js";
 import { createDashboardServer } from "../src/commands/dashboard-server.js";

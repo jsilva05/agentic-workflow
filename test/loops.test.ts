@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { newAsk, runAsk } from "../src/commands/new.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";

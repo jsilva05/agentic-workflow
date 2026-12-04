@@ -8,24 +8,22 @@
     "url": "https://github.com/jsilva05/agentic-workflow.git"
   },
   "bin": {
-    "orchestrator": "dist/cli.js"
+    "orchestrator": "src/cli.ts"
   },
   "files": [
-    "dist",
+    "src",
     "dashboard",
     "plugins",
     ".claude-plugin"
   ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsx src/cli.ts",
-    "test": "vitest run",
+    "dev": "bun src/cli.ts",
+    "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "prepare": "tsc",
-    "eval:roles": "tsx evals/run.ts"
+    "eval:roles": "bun evals/run.ts"
   },
   "engines": {
-    "node": ">=20"
+    "bun": ">=1.4"
   },
   "license": "MIT",
   "dependencies": {
@@ -34,9 +32,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "@types/bun": "latest",
+    "typescript": "^7.0.2"
   }
 }

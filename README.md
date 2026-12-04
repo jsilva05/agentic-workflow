@@ -24,7 +24,7 @@ Headless roles have no one to approve a command, so they may only run read-only 
 
 ## Set up a project
 ```
-npm install -g github:jsilva05/agentic-workflow
+bun install -g github:jsilva05/agentic-workflow   # needs Bun (brew install bun); puts orchestrator in ~/.bun/bin
 cd my-app
 orchestrator init                         # interactive
 orchestrator init --client web --client android=apps/android
@@ -48,7 +48,7 @@ orchestrator iterate ASK-1 "Links expire after 7 days"   # reopen an ask with a 
 orchestrator dashboard              # http://localhost:4317, updates while asks run
 orchestrator dashboard --port 5000 -C path/to/project
 ```
-One page per ask: where each client stands, a timeline per iteration (every role run with its model, time, cost, deliverables and commit), review and QA rounds with each report's verdict, cost and tokens by stage, role and iteration, and every deliverable rendered in place (Markdown, diffs, HTML mockups in a sandbox). It only reads the project, listens on 127.0.0.1, and needs no build step. Try it on the sample: `npm run dev -- dashboard -C examples/sample-project`.
+One page per ask: where each client stands, a timeline per iteration (every role run with its model, time, cost, deliverables and commit), review and QA rounds with each report's verdict, cost and tokens by stage, role and iteration, and every deliverable rendered in place (Markdown, diffs, HTML mockups in a sandbox). It only reads the project, listens on 127.0.0.1, and needs no build step. Try it on the sample: `bun dev dashboard -C examples/sample-project`.
 
 `iterate` works on a finished ask or one in progress. The Architect updates the tech note in place and sets `restartFrom` per client: the earliest of design, analysis or implementation the change affects (a client never jumps ahead of where it is). Deliverables are updated in the same files, and rounds keep counting (round-3, round-4...), with `loops.maxRounds` applying per iteration. Reviewers see only the iteration's diff.
 
@@ -75,7 +75,9 @@ my-app/
 
 ## Development
 ```
-npm install
-npm test
-npm run dev -- validate examples/sample-project
+bun install
+bun test
+bun run typecheck
+bun dev validate examples/sample-project   # run the CLI from source
+bun link                                    # put orchestrator on your PATH (~/.bun/bin), running src/ directly
 ```

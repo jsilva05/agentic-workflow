@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { parseClientFlags } from "../src/commands/init-cli.js";
 import { ProjectConfig } from "../src/formats/index.js";
