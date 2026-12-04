@@ -340,9 +340,17 @@ import Foundation
 
 /// The whole session runs on the main actor, like the app: nothing crosses an actor boundary.
 @MainActor
-struct Session {
-    let root: AppRoot
+final class Session {
+    /// `restart` builds a new root on the same fixture services: stored data survives, like a relaunch.
+    let launch: () -> AppRoot
+    var root: AppRoot
     let http: FixtureHttp
+
+    init(http: FixtureHttp, launch: @escaping () -> AppRoot) {
+        self.http = http
+        self.launch = launch
+        root = launch()
+    }
 
     func out(_ object: [String: Any]) {
         let data = try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
@@ -380,6 +388,7 @@ struct Session {
         case "ls": await respond()
         case "tree": out(["ok": true, "tree": tree(root.node)])
         case "settle": await root.node.settled(); await respond()
+        case "restart": root = launch(); await respond()
         case "quit": exit(0)
         case "do" where parts.count > 1:
             let (path, lent) = focus()
@@ -404,7 +413,7 @@ struct Session {
 let args = CommandLine.arguments
 let fixturePath = args.firstIndex(of: "--fixtures").map { args[$0 + 1] }
 let http = FixtureHttp(fixture: fixturePath.flatMap { FileManager.default.contents(atPath: $0) })
-let session = Session(root: AppRoot(http: http), http: http)
+let session = Session(http: http) { AppRoot(http: http) }
 
 for try await line in FileHandle.standardInput.bytes.lines {
     let trimmed = line.trimmingCharacters(in: .whitespaces)

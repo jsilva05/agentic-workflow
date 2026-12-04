@@ -47,10 +47,24 @@ const ClientPermissions = z.object({ allowedTools: z.array(z.string().min(1)) })
  * read-only) is refused. Roles without a client (the Architect) get none.
  */
 export function allowedToolsFor(config: ProjectConfig, client?: ClientId, toolkitRoot = TOOLKIT_ROOT): string[] {
-  if (!client) return [];
-  const file = join(toolkitRoot, "plugins", client, "permissions.json");
-  const fromPlugin = existsSync(file) ? ClientPermissions.parse(JSON.parse(readFileSync(file, "utf8"))).allowedTools : [];
-  return [...new Set([...fromPlugin, ...(config.clients[client]?.allowedTools ?? [])])];
+  const forClient = (c: ClientId) => {
+    const file = join(toolkitRoot, "plugins", c, "permissions.json");
+    const fromPlugin = existsSync(file) ? ClientPermissions.parse(JSON.parse(readFileSync(file, "utf8"))).allowedTools : [];
+    return [...fromPlugin, ...(config.clients[c]?.allowedTools ?? [])];
+  };
+  // A role for the whole ask (the journeys stage) works across every client, so it gets all their commands.
+  const commands = client ? forClient(client) : Object.keys(config.clients).flatMap(forClient);
+  return [...new Set([...skillReading(), ...commands])];
+}
+
+/**
+ * Skills keep their reference files and templates next to SKILL.md, in Claude Code's plugin folder,
+ * outside the project. Headless roles may only read there: without this, a role sees a skill's
+ * summary but none of its references.
+ */
+export function skillReading(configDir = process.env.CLAUDE_CONFIG_DIR): string[] {
+  const plugins = configDir ? `/${join(configDir, "plugins")}/**` : "~/.claude/plugins/**";
+  return [`Read(${plugins})`, `Glob(${plugins})`, `Grep(${plugins})`];
 }
 
 export function modelFor(config: ProjectConfig, role: RoleId): Model {
