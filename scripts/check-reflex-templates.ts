@@ -73,7 +73,7 @@ const fixture = join(work, "fixture.json");
 writeFileSync(fixture, JSON.stringify({ http: [{ method: "PUT", path: "/counter", status: 200, body: {} }] }));
 const empty = join(work, "empty.json");
 writeFileSync(empty, "");
-const script = ["ls", "do Decrement", "do Increment", 'do SetCount {"count": 5}', 'do SetCount {"count": "x"}', "do Checkout", "do Save", "settle", "do GoBack", "tree", "nope", "quit", ""].join("\n");
+const script = ["ls", "do Decrement", "do Increment", 'do SetCount {"count": 5}', 'do SetCount {"count": "x"}', "do Checkout", "do Save", "settle", "do GoBack", "tree", "nope", "restart", "quit", ""].join("\n");
 const failing = ["do Save", "settle", "ls", "quit", ""].join("\n");
 
 /** Messages are free text; everything else must match exactly. */

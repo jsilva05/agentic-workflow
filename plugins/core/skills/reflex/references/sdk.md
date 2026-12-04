@@ -91,6 +91,13 @@ export class App {
     return r.node!;
   }
 
+  /** Quits and relaunches the app with the same fixture services: what it stored survives, like a real relaunch. */
+  async restart(): Promise<Node> {
+    const r = await this.session.send("restart");
+    if (!r.ok) throw new Error(`restart failed: ${r.error?.code} ${r.error?.message}`);
+    return r.node!;
+  }
+
   /** Waits until the focused screen is `screen` (and `expect` holds on its state). Returns the state. */
   async precondition(screen: string, expect?: (s: State) => boolean): Promise<State> {
     return this.waitFor(`precondition ${screen}`, (n) => n.name === screen && (!expect || expect(n.state)), expect);
@@ -155,6 +162,12 @@ journey("counting, saving and not going below zero", { fixtures: "counter-saves"
   await app.act("Increment", undefined, (s) => s.count === 1 && s.canDecrement);
   await app.act("SetCount", { count: 5 }, (s) => s.count === 5);
   await app.act("Save", undefined, (s) => s.saving === false && s.error === null);
+});
+
+journey("a relaunch starts a fresh counter (the Counter keeps nothing)", { fixtures: "counter-saves" }, async (app) => {
+  await app.act("Increment", undefined, (s) => s.count === 1);
+  await app.restart();
+  await app.precondition("Counter", (s) => s.count === 0);
 });
 
 journey("a failed save says so", { fixtures: "counter-save-fails" }, async (app) => {

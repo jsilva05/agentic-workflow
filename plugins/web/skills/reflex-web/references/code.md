@@ -297,7 +297,9 @@ const at = process.argv.indexOf("--fixtures");
 const text = at >= 0 ? readFileSync(process.argv[at + 1]!, "utf8") : "";
 const fixtures = text.trim() ? JSON.parse(text) : {};
 const http = new FixtureHttp(fixtures.http ?? []);
-const root = new AppRoot({ http });
+// `restart` builds a new root on the same fixture services: stored data survives, like a relaunch.
+const launch = () => new AppRoot({ http });
+let root = launch();
 
 const out = (o: unknown) => process.stdout.write(JSON.stringify(o) + "\n");
 const view = (n: IntrospectionNode) => ({
@@ -329,6 +331,7 @@ for await (const line of console) {
     if (cmd === "ls") respond();
     else if (cmd === "tree") out({ ok: true, tree: tree(root.node()) });
     else if (cmd === "settle") { await root.node().settled(); respond(); }
+    else if (cmd === "restart") { root = launch(); respond(); }
     else if (cmd === "quit") break;
     else if (cmd === "do") {
       const { focused, lent } = focus();

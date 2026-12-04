@@ -24,6 +24,7 @@ The CLI builds the app root with fixture services from that file, then reads **o
 | `do <Action> [json]` | Sends one action to the focused node (or one lent by an ancestor). `json` is the action's input, when it has one. Returns the focused node right after the action's `update`, **before any effect runs** (so `saving: true` is visible). Hosts must not yield or wait before answering, or platforms would disagree. |
 | `tree` | Returns the whole node tree, root first. For debugging. |
 | `settle` | Waits until no effect is running, then returns the focused node. |
+| `restart` | Quits and relaunches the app: builds a new app root with **the same fixture services**, so whatever the app stored (through its storage service) is still there, as after a real relaunch. Returns the focused node. Use it to test persistence. |
 | `quit` | Ends the session. |
 
 ## Responses

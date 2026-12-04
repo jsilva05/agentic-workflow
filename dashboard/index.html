@@ -232,10 +232,11 @@ function timeline() {
   const runByStart = new Map(a.runs.map((r) => [`${r.startedAt}|${r.role}|${r.client ?? ""}`, r]));
   const byIter = new Map();
   for (const e of a.timeline) { if (!byIter.has(e.iteration)) byIter.set(e.iteration, []); byIter.get(e.iteration).push(e); }
-  return [...byIter].map(([n, events]) => {
+  // Newest first: the latest iteration on top, and the latest step on top within it.
+  return [...byIter].reverse().map(([n, events]) => {
     const it = a.iterations.find((i) => i.n === n);
     const restart = it?.restartFrom ? Object.entries(it.restartFrom).map(([c, st]) => `${c} from ${st}`).join(", ") : "not planned yet";
-    const rows = events.map((e) => {
+    const rows = [...events].reverse().map((e) => {
       if (e.type === "stage.started") {
         const r = runByStart.get(`${e.ts}|${e.role}|${e.client ?? ""}`);
         if (!r) return "";

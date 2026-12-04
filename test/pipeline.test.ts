@@ -9,7 +9,7 @@ import { initProject } from "../src/commands/init.js";
 import { newAsk, runAsk } from "../src/commands/new.js";
 import { detail, summary } from "../src/commands/status.js";
 import { DevReportHeader, ProjectConfig, TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
-import { allowedToolsFor, loadInstructions } from "../src/roles.js";
+import { allowedToolsFor, loadInstructions, skillReading } from "../src/roles.js";
 import { allowedToolsArgs, readSessionUsage, readUsage, transcriptPath } from "../src/runner/claude.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";
 import type { RoleRun } from "../src/runner/types.js";
@@ -267,8 +267,18 @@ describe("allowed tools", () => {
     expect(tools.filter((t) => t === "Bash(bunx *)")).toHaveLength(1);
   });
 
-  it("gives roles without a client nothing extra", () => {
-    expect(allowedToolsFor(config(["Bash(make *)"]))).toEqual([]);
+  it("gives a role for the whole ask (the journeys stage) every client's commands", () => {
+    const both = ProjectConfig.parse({ toolkitVersion: "0.1.0", name: "demo", clients: { web: { path: "web" }, android: { path: "android", allowedTools: ["Bash(make *)"] } } });
+    const tools = allowedToolsFor(both);
+    expect(tools).toContain("Bash(bunx *)"); // web's
+    expect(tools).toContain("Bash(android/gradlew *)"); // android's
+    expect(tools).toContain("Bash(make *)"); // the project's, for android
+  });
+
+  it("lets every role read installed skills' reference files, and only read them", () => {
+    expect(skillReading(undefined)).toEqual(["Read(~/.claude/plugins/**)", "Glob(~/.claude/plugins/**)", "Grep(~/.claude/plugins/**)"]);
+    expect(skillReading("/cfg")).toEqual(["Read(//cfg/plugins/**)", "Glob(//cfg/plugins/**)", "Grep(//cfg/plugins/**)"]);
+    expect(allowedToolsFor(config(), "web")).toEqual(expect.arrayContaining(skillReading()));
   });
 
   it("reaches every client role run", async () => {
@@ -276,13 +286,13 @@ describe("allowed tools", () => {
     await newAsk(store, runner, "Share a list by link", { journeys: passing, commit: false });
     expect(runner.runs.some((r) => r.role === "developer" && r.client === "web")).toBe(true);
     for (const run of runner.runs) {
-      if (run.client) expect(run.allowedTools).toContain("Bash(bun *)");
-      else expect(run.allowedTools).toEqual([]);
+      expect(run.allowedTools).toEqual(expect.arrayContaining(skillReading()));
+      expect(run.allowedTools).toContain("Bash(bun *)"); // client roles, and the journeys stage (all clients)
     }
     // ...and is recorded, so a refused command can be explained from the history.
     const started = store.loadEvents("ASK-1").filter((e) => e.type === "stage.started");
     expect(started.find((e) => e.role === "developer")).toMatchObject({ allowedTools: expect.arrayContaining(["Bash(bun *)"]) });
-    expect(started.find((e) => e.role === "architect")).not.toHaveProperty("allowedTools");
+    expect(started.find((e) => e.role === "qa-automation")).toMatchObject({ allowedTools: expect.arrayContaining(["Bash(bun *)"]) });
   });
 
   it("passes each rule as its own --allowedTools argument", () => {

@@ -366,8 +366,8 @@ private val appThread = Executors.newSingleThreadExecutor().asCoroutineDispatche
 fun main(args: Array<String>) = runBlocking {
     val fixturePath = args.indexOf("--fixtures").takeIf { it >= 0 }?.let { args[it + 1] }
     val http = FixtureHttp(fixturePath?.let { File(it).readText() })
-    val root = withContext(appThread) { AppRoot(http, CoroutineScope(SupervisorJob() + appThread)) }
-    val session = Session(root, http)
+    // `restart` builds a new root on the same fixture services: stored data survives, like a relaunch.
+    val session = withContext(appThread) { Session(http) { AppRoot(http, CoroutineScope(SupervisorJob() + appThread)) } }
     while (true) {
         val line = withContext(Dispatchers.IO) { readlnOrNull() } ?: break
         if (line.isBlank()) continue
@@ -376,7 +376,8 @@ fun main(args: Array<String>) = runBlocking {
     appThread.close()
 }
 
-private class Session(val root: AppRoot, val http: FixtureHttp) {
+private class Session(val http: FixtureHttp, val launch: () -> AppRoot) {
+    var root = launch()
     fun out(obj: JsonElement) = println(Json.encodeToString(JsonElement.serializer(), obj))
     fun obj(vararg pairs: Pair<String, JsonElement>) = JsonObject(mapOf(*pairs))
     fun str(s: String) = JsonPrimitive(s)
@@ -414,6 +415,7 @@ private class Session(val root: AppRoot, val http: FixtureHttp) {
             "ls" -> respond()
             "tree" -> out(obj("ok" to JsonPrimitive(true), "tree" to tree(root.node)))
             "settle" -> { root.node.settled(); respond() }
+            "restart" -> { root = launch(); respond() }
             "quit" -> return false
             "do" -> {
                 val (path, lent) = focus()

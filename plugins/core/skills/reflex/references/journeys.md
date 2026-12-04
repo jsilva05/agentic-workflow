@@ -36,6 +36,7 @@ journey("adjusting stock on a product", { fixtures: "inventory-basic" }, async (
 - `app.precondition(screen, expect?)`: waits until the focused node is `screen` (and `expect(state)` holds). Use it at every screen change, so a failure says where the user was.
 - `app.act(action, input?, expect?)`: sends the action, then waits until `expect(state)` holds on the focused node.
 - Both poll for up to 2 seconds, then fail with **the last state seen**: the failure message names the step, the action, what was expected and what was there. That's what lets an agent find the cause without a debugger.
+- `app.restart()` quits and relaunches the app with the same fixture services, so what it stored is still there: use it to test persistence.
 - `app.ls()` returns the raw focused node for anything the helpers don't cover.
 - A `network_blocked` error anywhere fails the journey.
 
