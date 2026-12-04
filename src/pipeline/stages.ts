@@ -64,6 +64,8 @@ export interface PlanContext {
   meta: AskMeta;
   config: ProjectConfig;
   client?: ClientId;
+  /** The project's dashboard, when the orchestrator started one for this run. */
+  dashboardUrl?: string;
 }
 
 const OVERVIEW = join(AGENTIC_DIR, OVERVIEW_FILE);
@@ -215,7 +217,14 @@ export const DESIGN: StageDef<typeof DesignHeader> = {
       inputs: [rel(abs.techNote), OVERVIEW, ...update.inputs],
       primary: { path: rel(c.designDoc), template: "design.md" },
       extraOutputs: [],
-      notes: [`Put mockups in ${rel(c.design)}/.`, `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`, ...update.notes],
+      notes: [
+        `Put mockups in ${rel(c.design)}/.`,
+        `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`,
+        ...(ctx.dashboardUrl
+          ? [`The user sees your mockups live in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Files tab, ${rel(c.design).replace(`asks/${ctx.meta.id}/`, "")}/). Point them there, by file name, whenever you have something to show.`]
+          : []),
+        ...update.notes,
+      ],
       commitPaths: [rel(abs.dir)],
     };
   },

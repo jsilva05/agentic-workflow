@@ -15,10 +15,15 @@ import { askView, projectView } from "./dashboard.js";
  *   GET /api/project               project name and ask summaries
  *   GET /api/asks/ASK-1            one ask's view
  *   GET /api/asks/ASK-1/file?path= a deliverable: Markdown rendered, other text as is
- *   GET /api/asks/ASK-1/raw?path=  a file as is (HTML mockups, in a sandbox)
+ *   GET /api/asks/ASK-1/raw/<path>  a file as is (HTML mockups, in a sandbox); relative links in it resolve to its siblings
  */
-export function createDashboardServer(store: ProjectStore, pagePath = join(TOOLKIT_ROOT, "dashboard", "index.html")): Server {
+export function createDashboardServer(
+  store: ProjectStore,
+  pagePath = join(TOOLKIT_ROOT, "dashboard", "index.html"),
+  onRequest: () => void = () => {},
+): Server {
   return createServer((req, res) => {
+    onRequest();
     try {
       route(store, pagePath, req, res);
     } catch (e) {
@@ -40,12 +45,18 @@ function route(store: ProjectStore, pagePath: string, req: IncomingMessage, res:
   const id = AskId.parse(parts[2]);
   if (parts.length === 3) return json(res, askView(store, id));
 
-  const path = url.searchParams.get("path") ?? "";
+  // Files are addressed by path (…/raw/web/design/a.html) so a mockup's relative links (b.html, style.css)
+  // resolve to its sibling files. ?path= still works for older links.
+  const path = parts.length > 4 ? parts.slice(4).map(decodeURIComponent).join("/") : (url.searchParams.get("path") ?? "");
   const file = store.readAskFile(id, path);
   if (parts[3] === "raw") {
     // Mockups may run scripts, but sandboxed: no same-origin access to the API or the page.
     res.setHeader("Content-Security-Policy", "sandbox allow-scripts");
-    return send(res, 200, `${contentType(path)}; charset=utf-8`, file);
+    const type = contentType(path);
+    // In the dashboard's viewer, links between mockups are handed to the page, which loads the target
+    // the same way it loaded this one: navigating inside a sandboxed frame isn't reliable everywhere.
+    const body = url.searchParams.has("embed") && type === "text/html" ? embedLinks(file.toString("utf8")) : file;
+    return send(res, 200, type.startsWith("text/") || type.endsWith("json") ? `${type}; charset=utf-8` : type, body);
   }
   if (parts[3] === "file") {
     const text = file.toString("utf8");
@@ -57,10 +68,16 @@ function route(store: ProjectStore, pagePath: string, req: IncomingMessage, res:
   return send(res, 404, "text/plain", "not found");
 }
 
+/** Relative links in a mockup post the target's path to the dashboard instead of navigating the frame. */
+const LINK_BRIDGE = `<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||/^([a-z][a-z0-9+.-]*:|#|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({mockupLink:new URL(h,location.href).pathname},"*");},true);</script>`;
+
+export function embedLinks(html: string): string {
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${LINK_BRIDGE}</body>`) : html + LINK_BRIDGE;
+}
+
 function contentType(path: string): string {
-  if (path.endsWith(".html")) return "text/html";
-  if (path.endsWith(".svg")) return "image/svg+xml";
-  return "text/plain";
+  const types: Record<string, string> = { html: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", json: "application/json" };
+  return types[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "text/plain";
 }
 
 function json(res: ServerResponse, body: unknown) {

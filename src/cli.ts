@@ -58,6 +58,7 @@ program
   .option("-C, --project <dir>", "project folder", ".")
   .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
   .option("--no-commit", "don't commit after each stage")
+  .option("--no-dashboard", "don't start the dashboard or open it in the browser")
   .option("--stop-after <stage>", "stop once this stage is done (intake, design, analysis, implementation)")
   .action(withErrors((request: string, flags: RunFlags) => runNew(request, flags)));
 
@@ -68,6 +69,7 @@ program
   .option("-C, --project <dir>", "project folder", ".")
   .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
   .option("--no-commit", "don't commit after each stage")
+  .option("--no-dashboard", "don't start the dashboard or open it in the browser")
   .option("--stop-after <stage>", "stop once this stage is done")
   .action(withErrors((askId: string, flags: RunFlags) => runRun(askId, flags)));
 program
@@ -78,6 +80,7 @@ program
   .option("-C, --project <dir>", "project folder", ".")
   .option("--runner <kind>", "claude, or stub to try the flow without Claude", "claude")
   .option("--no-commit", "don't commit after each stage")
+  .option("--no-dashboard", "don't start the dashboard or open it in the browser")
   .option("--stop-after <stage>", "stop once this stage is done")
   .action(withErrors((askId: string, change: string, flags: RunFlags) => runIterate(askId, change, flags)));
 program
@@ -91,6 +94,7 @@ program
   .description("Serve the history dashboard on localhost: asks, timelines, rounds, usage and deliverables")
   .option("-C, --project <dir>", "project folder", ".")
   .option("--port <port>", "port to listen on", "4317")
+  .option("--idle-exit <minutes>", "stop after this many minutes with no page open")
   .action(withErrors((flags: DashboardFlags) => runDashboard(flags)));
 
 program

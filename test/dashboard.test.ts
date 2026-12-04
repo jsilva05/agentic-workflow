@@ -120,6 +120,61 @@ describe("dashboard server", () => {
   it("is read-only and stays inside the ask's folder", async () => {
     expect((await fetch(`${base}/api/project`, { method: "POST" })).status).toBe(405);
     expect((await fetch(`${base}/api/asks/ASK-1/raw?path=../../.agentic/config.json`)).status).toBe(404);
+    expect((await fetch(`${base}/api/asks/ASK-1/raw/%2E%2E/%2E%2E/.agentic/config.json`)).status).toBe(404);
+  });
+
+  it("serves files at path URLs, so a mockup's relative links reach its siblings", async () => {
+    const r = await fetch(`${base}/api/asks/ASK-1/raw/web/design/share-dialog.html`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-security-policy")).toBe("sandbox allow-scripts");
+    // What the browser requests for <a href="design.md"> inside that mockup.
+    const sibling = new URL("design.md", r.url);
+    expect(sibling.pathname).toBe("/api/asks/ASK-1/raw/web/design/design.md");
+    expect(await (await fetch(sibling)).text()).toContain("# Design: share a list by link (web)");
+  });
+
+  it("in the viewer, hands a mockup's links to the page instead of navigating the frame", async () => {
+    const embedded = await (await fetch(`${base}/api/asks/ASK-1/raw/web/design/share-dialog.html?embed`)).text();
+    expect(embedded).toContain("parent.postMessage({mockupLink:");
+    expect(embedded.indexOf("mockupLink")).toBeLessThan(embedded.lastIndexOf("</body>"));
+    // "Raw" (no ?embed) serves the file exactly as the Designer wrote it.
+    const raw = await (await fetch(`${base}/api/asks/ASK-1/raw/web/design/share-dialog.html`)).text();
+    expect(raw).not.toContain("mockupLink");
     expect((await fetch(`${base}/api/asks/nope`)).status).toBe(404);
+  });
+});
+
+describe("dashboard auto-start", () => {
+  it("starts this project's dashboard once, opens it, and reuses it after that", async () => {
+    const { ensureDashboard } = await import("../src/commands/dashboard-launch.js");
+    const opened: string[] = [];
+    const pids: number[] = [];
+    try {
+      const url = await ensureDashboard(sample.root, "#ASK-1", { open: (u) => opened.push(u), onStart: (p) => pids.push(p) });
+      expect(url).toMatch(/^http:\/\/localhost:\d+\/#ASK-1$/);
+      expect(opened).toEqual([url!]);
+      const body = (await (await fetch(url!.replace("/#ASK-1", "/api/project"))).json()) as { root: string };
+      expect(body.root).toBe(sample.root);
+
+      // A second run finds it and doesn't open another window.
+      const again = await ensureDashboard(sample.root, "#ASK-1", { open: (u) => opened.push(u), onStart: (p) => pids.push(p) });
+      expect(again).toBe(url);
+      expect(opened).toHaveLength(1);
+      expect(pids).toHaveLength(1);
+    } finally {
+      for (const pid of pids) process.kill(pid);
+    }
+  }, 15_000);
+});
+
+describe("the Designer and the dashboard", () => {
+  it("tells the Designer where the user sees the mockups", async () => {
+    const root = mkdtempSync(join(tmpdir(), "agentic-dash-designer-"));
+    initProject(root, { name: "demo", clients: { web: "web" } }, loadToolkit());
+    const store = new ProjectStore(root);
+    const runner = new StubRunner();
+    await newAsk(store, runner, "x", { commit: false, stopAfter: "design", dashboardUrl: "http://localhost:4318/" });
+    const designer = runner.runs.find((r) => r.role === "designer")!;
+    expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Files tab, web/design/)");
   });
 });

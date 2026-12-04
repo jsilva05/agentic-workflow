@@ -6,6 +6,7 @@ import { PassingJourneyRunner } from "../pipeline/journeys.js";
 import { StubRunner } from "../runner/stub.js";
 import type { RoleRunner } from "../runner/types.js";
 import { ProjectStore } from "../store.js";
+import { ensureDashboard } from "./dashboard-launch.js";
 import { iterateAsk } from "./iterate.js";
 import { newAsk, runAsk } from "./new.js";
 import { detail, summary } from "./status.js";
@@ -18,6 +19,19 @@ export interface RunFlags extends ProjectFlags {
   runner: "claude" | "stub";
   commit: boolean;
   stopAfter?: string;
+  /** commander sets this to false with --no-dashboard */
+  dashboard: boolean;
+}
+
+/**
+ * Starts (or reuses) this project's dashboard and opens it in the browser, so designs and reports
+ * are one click away during the run. Only in a terminal: scripts and CI get no browser windows.
+ */
+async function dashboardFor(store: ProjectStore, flags: RunFlags, askId?: string): Promise<string | undefined> {
+  if (!flags.dashboard || !process.stdout.isTTY || process.env.AGENTIC_NO_DASHBOARD) return undefined;
+  const url = await ensureDashboard(store.root, askId ? `#${askId}` : "");
+  if (url) console.log(`Dashboard: ${url}`);
+  return url;
 }
 
 export function makeRunner(kind: RunFlags["runner"]): RoleRunner {
@@ -26,9 +40,10 @@ export function makeRunner(kind: RunFlags["runner"]): RoleRunner {
   throw new Error(`Unknown runner "${kind}". Use claude or stub.`);
 }
 
-function engineOptions(flags: RunFlags): EngineOptions {
+function engineOptions(flags: RunFlags, dashboardUrl?: string): EngineOptions {
   return {
     commit: flags.commit,
+    ...(dashboardUrl && { dashboardUrl }),
     // The stub builds no apps, so its journeys always pass; the real runner runs `bun run --cwd journeys test:<client>`.
     ...(flags.runner === "stub" && { journeys: new PassingJourneyRunner() }),
     ...(flags.stopAfter && { stopAfter: Stage.parse(flags.stopAfter) }),
@@ -53,17 +68,21 @@ function report(store: ProjectStore, result: AdvanceResult) {
 
 export async function runNew(request: string, flags: RunFlags) {
   const store = new ProjectStore(resolve(flags.project));
-  report(store, await newAsk(store, makeRunner(flags.runner), request, engineOptions(flags)));
+  // A new ask is the newest, which the dashboard shows first.
+  const url = await dashboardFor(store, flags);
+  report(store, await newAsk(store, makeRunner(flags.runner), request, engineOptions(flags, url)));
 }
 
 export async function runRun(askId: string, flags: RunFlags) {
   const store = new ProjectStore(resolve(flags.project));
-  report(store, await runAsk(store, makeRunner(flags.runner), AskId.parse(askId.toUpperCase()), engineOptions(flags)));
+  const id = AskId.parse(askId.toUpperCase());
+  report(store, await runAsk(store, makeRunner(flags.runner), id, engineOptions(flags, await dashboardFor(store, flags, id))));
 }
 
 export async function runIterate(askId: string, change: string, flags: RunFlags) {
   const store = new ProjectStore(resolve(flags.project));
-  report(store, await iterateAsk(store, makeRunner(flags.runner), AskId.parse(askId.toUpperCase()), change, engineOptions(flags)));
+  const id = AskId.parse(askId.toUpperCase());
+  report(store, await iterateAsk(store, makeRunner(flags.runner), id, change, engineOptions(flags, await dashboardFor(store, flags, id))));
 }
 
 export function runStatus(askId: string | undefined, flags: ProjectFlags) {

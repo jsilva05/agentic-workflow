@@ -243,6 +243,8 @@ export function projectView(store: ProjectStore) {
   const config = store.loadConfig();
   return {
     name: config.name,
+    /** Which project this dashboard serves: `orchestrator new/run/iterate` reuse a dashboard only for their own project. */
+    root: store.root,
     clients: Object.keys(config.clients),
     asks: store
       .listAskIds()
