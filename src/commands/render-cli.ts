@@ -19,5 +19,8 @@ export async function runRender(targets: string[], flags: RenderFlags) {
   const out = flags.out ? resolve(flags.out) : join(inProject ? root : process.cwd(), RENDERS_DIR);
   if (!flags.out && inProject) ignoreRenders(root);
   const pngs = await render(targets, { widths, schemes: flags.dark ? ["light", "dark"] : ["light"], out });
-  for (const p of pngs) console.log(relative(process.cwd(), p) || p);
+  for (const r of pngs) {
+    const shown = relative(process.cwd(), r.path) || r.path;
+    console.log(r.overflowsTo ? `${shown}  ⚠ ${r.overflowsTo}px wide at a ${r.width}px viewport: content scrolls sideways` : shown);
+  }
 }

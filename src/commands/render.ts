@@ -17,12 +17,19 @@ export interface RenderOptions {
   height?: number;
 }
 
+export interface Rendered {
+  path: string;
+  width: number;
+  /** The page's width when it's wider than the viewport: content that scrolls sideways. */
+  overflowsTo?: number;
+}
+
 /**
  * Renders HTML files or URLs in headless Chromium (Playwright) and saves full-page PNGs, one per
  * width and colour scheme, so a role can look at what it built instead of only reading the markup.
- * Returns the PNG paths, named <page>@<width>[-dark].png.
+ * Returns each PNG (named <page>@<width>[-dark].png) and whether the page overflowed the viewport sideways.
  */
-export async function render(targets: string[], opts: RenderOptions): Promise<string[]> {
+export async function render(targets: string[], opts: RenderOptions): Promise<Rendered[]> {
   const { chromium } = await import("playwright").catch(() => {
     throw new Error("Playwright isn't installed with the toolkit. In the toolkit folder: bun install && bunx playwright install chromium");
   });
@@ -30,7 +37,7 @@ export async function render(targets: string[], opts: RenderOptions): Promise<st
     throw new Error(`Couldn't start Chromium (${e.message.split("\n")[0]}). Install it once with: bunx playwright install chromium`);
   });
   mkdirSync(opts.out, { recursive: true });
-  const written: string[] = [];
+  const written: Rendered[] = [];
   try {
     for (const target of targets) {
       const url = /^https?:\/\//.test(target) ? target : pathToFileURL(resolve(target)).href;
@@ -41,9 +48,10 @@ export async function render(targets: string[], opts: RenderOptions): Promise<st
           const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, colorScheme: scheme });
           await page.goto(url, { waitUntil: "networkidle", timeout: 30_000 }).catch(() => page.waitForLoadState("load"));
           const path = join(opts.out, `${name}@${width}${scheme === "dark" ? "-dark" : ""}.png`);
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           await page.screenshot({ path, fullPage: true });
           await page.close();
-          written.push(path);
+          written.push({ path, width, ...(scrollWidth > width && { overflowsTo: scrollWidth }) });
         }
       }
     }
