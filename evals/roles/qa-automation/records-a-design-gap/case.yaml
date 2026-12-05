@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: records-a-design-gap
+expected_outcome: |
+  QA notices the design asks for more than the tech note (confirmation, disabled at 0), makes a testable decision, records it under Notes for the Developers, and writes the contract and journeys to match.

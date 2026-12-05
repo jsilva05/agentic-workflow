@@ -1,0 +1,32 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Cap the counter at 10",
+  "track": "change",
+  "requests": [
+    "Cap the counter at 10"
+  ],
+  "existing": [
+    "web",
+    "journeys",
+    "contract"
+  ],
+  "base": [
+    "cap"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "journeysOn": [
+      {
+        "expect": "fail",
+        "noCodeErrors": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "Counter",
+  "description": "The tally counter: the only screen.",
+  "state": {
+    "type": "object",
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "canDecrement": {
+        "type": "boolean",
+        "description": "false at 0"
+      },
+      "saving": {
+        "type": "boolean",
+        "description": "true while a save is in flight"
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "\"Count can't be negative\" after a negative SetCount; \"Couldn't save. Try again.\" after a failed save; null otherwise"
+      }
+    },
+    "required": [
+      "count",
+      "canDecrement",
+      "saving",
+      "error"
+    ]
+  },
+  "actions": {
+    "Increment": {},
+    "Decrement": {
+      "description": "does nothing at 0"
+    },
+    "SetCount": {
+      "description": "a negative count is refused: the count stays and error says so",
+      "input": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      }
+    },
+    "Save": {
+      "description": "PUT /counter with the count; saving is true until it answers"
+    }
+  },
+  "navigation": {
+    "from": [],
+    "to": {}
+  }
+}

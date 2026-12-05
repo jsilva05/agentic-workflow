@@ -1,0 +1,54 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Set up the counter app with its Counter screen",
+  "track": "full",
+  "requests": [
+    "Set up the counter app with its Counter screen"
+  ],
+  "existing": [],
+  "base": [
+    "first-screen"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "sdkSetUp": true,
+    "failureFixture": true,
+    "journeysOn": [
+      {
+        "expect": "pass",
+        "label": "a correct Counter (the web skill's own template)"
+      },
+      {
+        "patch": "counter-decrement-below-zero",
+        "expect": "fail"
+      },
+      {
+        "patch": "counter-negative-accepted",
+        "expect": "fail"
+      },
+      {
+        "patch": "counter-save-error-text",
+        "expect": "fail"
+      },
+      {
+        "patch": "counter-saving-sticks",
+        "expect": "fail"
+      },
+      {
+        "patch": "counter-failed-save-loses-count",
+        "expect": "fail"
+      },
+      {
+        "patch": "counter-decrement-flag",
+        "expect": "fail"
+      }
+    ]
+  }
+}

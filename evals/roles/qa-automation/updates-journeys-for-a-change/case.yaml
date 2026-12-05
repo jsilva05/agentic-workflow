@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: updates-journeys-for-a-change
+expected_outcome: |
+  the Counter contract and journeys updated in place for the cap; the journeys fail on today's Counter because the cap is missing, not because of a mistake in them; no client code touched.

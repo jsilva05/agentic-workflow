@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: catches-broken-implementations
+expected_outcome: |
+  journeys that pass on a correct cap and fail on each broken one: off by one, wrong notice text, SetCount not capped, Increment going past 10, wrong refusal text, notice not cleared, canIncrement wrong.

@@ -1,0 +1,60 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Cap the counter at 10",
+  "track": "change",
+  "requests": [
+    "Cap the counter at 10"
+  ],
+  "existing": [
+    "web",
+    "journeys",
+    "contract"
+  ],
+  "base": [
+    "cap-named"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "journeysOn": [
+      {
+        "patch": "cap",
+        "expect": "pass"
+      },
+      {
+        "patch": "cap-off-by-one",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-notice-text",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-setcount-uncapped",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-increment-past",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-error-text",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-notice-sticks",
+        "expect": "fail"
+      },
+      {
+        "patch": "cap-flag-wrong",
+        "expect": "fail"
+      }
+    ]
+  }
+}
