@@ -2,7 +2,9 @@
   "allowedTools": [
     "Bash(android/gradlew *)",
     "Bash(./gradlew *)",
-    "Bash(gradle wrapper *)",
+    "Bash(gradle *)",
+    "Bash(java -version)",
+    "Bash(/usr/libexec/java_home *)",
     "Bash(android/cli/build/install/cli/bin/cli *)",
     "Bash(adb *)",
     "Bash(bun *)",

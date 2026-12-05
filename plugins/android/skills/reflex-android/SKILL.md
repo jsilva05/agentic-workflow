@@ -19,7 +19,8 @@ android/
 ```
 
 - **`:core` is a plain JVM module.** That's the guard: an `android.*` or `androidx.*` import doesn't compile there. If Core needs a device capability, declare an interface in Core and implement it in `:app`.
-- Core and the CLI need a JDK (21) and Gradle only; `:app` needs the Android SDK. When the SDK isn't installed, leave `:app` out of `settings.gradle.kts`.
+- Core and the CLI need a JDK (21) and Gradle only; `:app` needs the Android SDK (`ANDROID_HOME`). When the SDK isn't installed, leave `:app` out of `settings.gradle.kts`.
+- `gradlew` finds the JDK through `JAVA_HOME` (or `java` on the PATH). If it says "Unable to locate a Java Runtime", that's the machine's setup, not your code: report it as a blocker naming `JAVA_HOME`, rather than working around it.
 - Use the version catalog; Renovate keeps versions current.
 
 ## A screen
@@ -55,4 +56,4 @@ Each external capability is an interface in `core/.../services/` (`HttpClient`, 
 
 ## Setting up android/ from scratch
 
-When `android/` doesn't exist, create the version catalog, settings and root build, then `:core` (`ViewModel`, `Node` with `ReflexJson`, `Stack`, `AppRoot`, service interfaces), then `:cli` (`Main.kt`, fixture services), from `references/code.md`, and run `gradle wrapper`. Check the CLI answers `ls` before adding the first screen. `:app` comes last and needs the Android SDK.
+When `android/` doesn't exist, create the version catalog, settings and root build, then `:core` (`ViewModel`, `Node` with `ReflexJson`, `Stack`, `AppRoot`, service interfaces), then `:cli` (`Main.kt`, fixture services), from `references/code.md`, and create the wrapper with `gradle -p android wrapper` (then use `android/gradlew -p android …` for everything else). Check the CLI answers `ls` before adding the first screen. `:app` comes last and needs the Android SDK.
