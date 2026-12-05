@@ -57,3 +57,5 @@ Each external capability is an interface in `core/.../services/` (`HttpClient`, 
 ## Setting up android/ from scratch
 
 When `android/` doesn't exist, create the version catalog, settings and root build, then `:core` (`ViewModel`, `Node` with `ReflexJson`, `Stack`, `AppRoot`, service interfaces), then `:cli` (`Main.kt`, fixture services), from `references/code.md`, and create the wrapper with `gradle -p android wrapper` (then use `android/gradlew -p android …` for everything else). Check the CLI answers `ls` before adding the first screen. `:app` comes last and needs the Android SDK.
+
+Give `android/` a `.gitignore` with `build/`, `.gradle/`, `.kotlin/`, `local.properties`, `.idea/`, `*.iml` and `gradle/gradle-daemon-jvm.properties`. Android Studio writes that last file on sync and pins Gradle's daemon to its own JDK, which a build from the terminal may not have.

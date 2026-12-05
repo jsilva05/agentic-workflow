@@ -223,6 +223,28 @@ describe("git", () => {
     expect(git("status", "--porcelain", "--", "asks/ASK-1")).toBe("");
     expect(store.loadEvents("ASK-1").map((e) => e.type)).not.toContain("commit.created");
   });
+
+  it("reports files no stage committed", async () => {
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: root, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("config", "user.email", "t@t");
+    git("config", "user.name", "t");
+    const runner = stub({
+      "tech-note.md": techNote("fix"),
+      "dev/round-1.md": (run) => {
+        // Outside the Developer's commit paths, as a QA fixture in journeys/ was.
+        writeFileSync(join(root, "stray.json"), "{}");
+        return doc(`client: ${run.client}\nround: 1\nstatus: done\nfilesChanged: []`);
+      },
+    });
+
+    git("add", "-A");
+    git("commit", "-qm", "project");
+
+    const { leftovers } = await newAsk(store, runner, "x", { journeys: passing, commit: true });
+
+    expect(leftovers).toEqual(["stray.json"]);
+  });
 });
 
 describe("status", () => {

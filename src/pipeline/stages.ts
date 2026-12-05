@@ -431,7 +431,7 @@ export function qaDef(kind: QaKind): StageDef<typeof QaHeader> {
           `QA round ${round} for the ${ctx.client} client, code in ${codePath(ctx)}/.`,
           kind === "automation"
             ? `Add or update automated tests there for the acceptance criteria, run the whole suite, and report.`
-            : `Walk the app through this client's CLI with the fixtures in ${JOURNEYS_DIR}/fixtures/ (add situations of your own as new fixture files there if you need them), against the acceptance criteria and the design. Do not change any code.`,
+            : `Walk the app through this client's CLI with the fixtures in ${JOURNEYS_DIR}/fixtures/. Put situations of your own as new fixture files in ${rel(join(c.dir, "qa", "fixtures"))}/, never in ${JOURNEYS_DIR}/: that folder belongs to the journeys, against the acceptance criteria and the design. Do not change any code.`,
           `Set kind: ${kind} and round: ${round} in the header.`,
         ],
         commitPaths: [rel(abs.dir), codePath(ctx)],

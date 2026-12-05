@@ -10,7 +10,7 @@ import {
   type RoleId,
   Stage,
 } from "../formats/index.js";
-import { commitPaths, headSha } from "../git.js";
+import { commitPaths, headSha, uncommittedFiles } from "../git.js";
 import { allowedToolsFor, loadInstructions, loadTemplate, modelFor } from "../roles.js";
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
@@ -139,6 +139,8 @@ export interface AdvanceResult {
   meta: AskMeta;
   /** Why each client stopped where it is. */
   stopped: Record<string, string>;
+  /** Files left uncommitted when the run stopped: no stage claimed them. Only when committing. */
+  leftovers?: string[];
 }
 
 /**
@@ -278,8 +280,9 @@ function finish(store: ProjectStore, id: AskId, meta: AskMeta, stopped: Record<s
     store.appendEvent(id, { type: "ask.completed" });
   }
   // Loop verdicts, blocks and completion are written after the last stage's commit.
-  if (opts.commit) commitPaths(store.root, [relative(store.root, askPaths(store.root, id).dir)], `${id}: history`);
-  return { meta, stopped };
+  if (!opts.commit) return { meta, stopped };
+  commitPaths(store.root, [relative(store.root, askPaths(store.root, id).dir)], `${id}: history`);
+  return { meta, stopped, leftovers: uncommittedFiles(store.root) ?? [] };
 }
 
 /** Clear blocks so `advance` retries where each client stopped. */
