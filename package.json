@@ -20,6 +20,7 @@
     "dev": "bun src/cli.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
+    "check:plugins": "bun scripts/check-plugin-versions.ts",
     "eval:roles": "bun evals/run.ts"
   },
   "engines": {

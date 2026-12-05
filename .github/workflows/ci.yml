@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The whole history, so the plugin version check can find where the branch started.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           # The Bun version in package.json's packageManager, which Renovate keeps current.
@@ -28,5 +31,8 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - run: bun run typecheck
       - run: bun test
+      - name: Changed plugins have a new version
+        if: github.event_name == 'pull_request'
+        run: bun scripts/check-plugin-versions.ts origin/${{ github.base_ref }}
       - name: Sample project matches the formats
         run: bun src/cli.ts validate examples/sample-project
