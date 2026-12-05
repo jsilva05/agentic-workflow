@@ -32,6 +32,16 @@ export interface EngineOptions {
   dashboardUrl?: string;
 }
 
+/**
+ * The account hit its usage limit. Every role after it would fail the same way, so the
+ * whole run stops, and `orchestrator run` picks it up again after the reset.
+ */
+export class UsageLimitReached extends Error {
+  constructor(readonly limit: string) {
+    super(`usage limit: ${limit}`);
+  }
+}
+
 export interface StageOutcome {
   meta: AskMeta;
   ok: boolean;
@@ -89,6 +99,12 @@ export async function runStage(
   }
 
   const primaryAbs = join(store.root, plan.primary.path);
+  // An interactive session can hit the limit and still end cleanly; it only matters if the work didn't get done.
+  if (result.usageLimit && (result.exitCode !== 0 || !existsSync(primaryAbs))) {
+    // Close the started stage without blocking the client: nothing is wrong with the work.
+    store.appendEvent(meta.id, { type: "stage.failed", ...base, error: `usage limit: ${result.usageLimit}` });
+    throw new UsageLimitReached(result.usageLimit);
+  }
   if (result.exitCode !== 0) return fail(`${def.role} exited with code ${result.exitCode}`);
   if (!existsSync(primaryAbs)) return fail(`${def.role} did not write ${plan.primary.path}`);
 
@@ -154,6 +170,16 @@ export interface AdvanceResult {
  * Clients run one after another to keep usage predictable on the Pro plan.
  */
 export async function advance(store: ProjectStore, runner: RoleRunner, id: AskId, opts: EngineOptions): Promise<AdvanceResult> {
+  try {
+    return await advanceRounds(store, runner, id, opts);
+  } catch (e) {
+    if (!(e instanceof UsageLimitReached)) throw e;
+    const meta = store.loadAsk(id);
+    return finish(store, id, meta, Object.fromEntries(Object.keys(meta.clients).map((c) => [c, `paused: ${e.message}`])), opts);
+  }
+}
+
+async function advanceRounds(store: ProjectStore, runner: RoleRunner, id: AskId, opts: EngineOptions): Promise<AdvanceResult> {
   const config = store.loadConfig();
   const journeys = opts.journeys ?? new BunJourneyRunner();
   let meta = store.loadAsk(id);
