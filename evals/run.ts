@@ -3,7 +3,7 @@
  * (runStage + ClaudeRunner, a fixture project, the ask at the right stage), then grades
  * the result: objective checks by script, content assertions by a Claude grader.
  *
- *   npx tsx evals/run.ts --iteration 1 --config old_skill --runs 3 [--only reviewer-a] [--concurrency 3]
+ *   bun evals/run.ts --iteration 1 --config old_skill --runs 3 [--only reviewer-a] [--concurrency 3]
  *
  * --config old_skill runs the prompts snapshotted in <workspace>/skill-snapshot (taken from
  * main the first time); with_skill runs the prompts in plugins/ as they are now.
@@ -19,12 +19,13 @@ import { z } from "zod";
 import { askPaths, parseDeliverable, type AskMeta, type Stage } from "../src/formats/index.js";
 import { diffSince } from "../src/git.js";
 import { runStage } from "../src/pipeline/engine.js";
-import { STAGES, qaDef, reviewDef, type StageDef } from "../src/pipeline/stages.js";
+import { JOURNEYS, STAGES, qaDef, reviewDef, type StageDef } from "../src/pipeline/stages.js";
 import { ClaudeRunner } from "../src/runner/claude.js";
 import type { RoleRun, RoleRunner, RunResult } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
 import { TOOLKIT_ROOT, loadToolkit } from "../src/toolkit.js";
 import { initProject } from "../src/commands/init.js";
+import { COUNTER, JourneysChecks, journeysChecks, layCounter, type Existing } from "./journeys.js";
 
 const EVALS = join(TOOLKIT_ROOT, "evals");
 const FIXTURE = join(EVALS, "fixtures", "lists-web");
@@ -33,7 +34,15 @@ const GRADER_MODEL = "sonnet";
 
 const Setup = z.object({
   role: z.enum(["analyst", "developer", "reviewer-a", "reviewer-b", "qa-automation"]),
-  stage: z.enum(["analysis", "implementation", "review", "qa"]),
+  stage: z.enum(["analysis", "implementation", "review", "qa", "journeys"]),
+  /** lists-web: the plain TypeScript app (analyst, developer, reviewers). counter-reflex: the Reflex Counter (journeys). */
+  fixture: z.enum(["lists-web", "counter-reflex"]).default("lists-web"),
+  /** counter-reflex: what the app already has before the run. */
+  existing: z.array(z.enum(["web", "journeys", "contract"])).default([]),
+  /** counter-reflex: the ask's title, track and one request per iteration (the last is the current one). */
+  title: z.string().optional(),
+  track: z.enum(["fix", "change", "full"]).optional(),
+  requests: z.array(z.string()).optional(),
   iteration: z.number().int().min(1).default(1),
   round: z.number().int().min(0).default(0),
   /** Variants committed before the run: the code as it was. */
@@ -55,6 +64,7 @@ const Setup = z.object({
       hiddenTestsPass: z.boolean().optional(),
       filesChangedAccurate: z.boolean().optional(),
     })
+    .merge(JourneysChecks)
     .default({}),
 });
 type Setup = z.infer<typeof Setup>;
@@ -90,8 +100,48 @@ function loadCases(only?: string): Case[] {
 const sh = (cwd: string, cmd: string, args: string[]) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const git = (cwd: string, ...args: string[]) => sh(cwd, "git", args).trim();
 
-function overlay(root: string, variants: string[]) {
-  for (const v of variants) cpSync(join(FIXTURE, "variants", v), root, { recursive: true });
+function overlay(root: string, variants: string[], fixture = FIXTURE) {
+  for (const v of variants) cpSync(join(fixture, "variants", v), root, { recursive: true });
+}
+
+const commit = (root: string, message: string) => {
+  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "add", "-A");
+  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "commit", "-qm", message, "--allow-empty");
+};
+
+/** A Reflex Counter project with three clients, at the journeys stage of ASK-1. */
+function makeCounterProject(c: Case): { root: string; baseSha: string } {
+  const s = c.setup;
+  const root = join(tmpdir(), `agentic-eval-${c.id}-${Math.random().toString(36).slice(2, 8)}`);
+  mkdirSync(root, { recursive: true });
+  cpSync(join(COUNTER, ".agentic"), join(root, ".agentic"), { recursive: true });
+  const clients = { web: "web", ios: "ios", android: "android" };
+  const { plugins } = initProject(root, { name: "counter", clients, force: true }, loadToolkit());
+  for (const p of plugins) sh(root, "claude", ["plugin", "install", p, "--scope", "project"]);
+  layCounter(root, s.existing as Existing[]);
+  overlay(root, s.base, COUNTER);
+  git(root, "init", "-q");
+  commit(root, "base");
+  const baseSha = git(root, "rev-parse", "--short", "HEAD");
+  const requests = s.requests ?? [s.title ?? "Counter"];
+  const meta: AskMeta = {
+    id: "ASK-1",
+    title: s.title ?? "Counter",
+    track: s.track ?? "change",
+    clients: Object.fromEntries(Object.keys(clients).map((k) => [k, { stage: "journeys" as Stage, round: 0, blocked: false, baseSha }])),
+    iterations: requests.map((request, i) => ({
+      n: i + 1,
+      request,
+      restartFrom: Object.fromEntries(Object.keys(clients).map((k) => [k, "design" as Stage])),
+      ...(i < requests.length - 1 && { journeysWritten: true }),
+      createdAt: `2026-12-0${i + 1}T09:00:00.000Z`,
+    })),
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+  };
+  new ProjectStore(root).saveAsk(meta);
+  commit(root, "ask state");
+  return { root, baseSha };
 }
 
 /** Dependencies are installed once, then cloned into each run (APFS clones are instant). */
@@ -147,6 +197,7 @@ function makeProject(c: Case): { root: string; baseSha: string } {
 }
 
 function stageDef(s: Setup): StageDef {
+  if (s.stage === "journeys") return JOURNEYS;
   if (s.stage === "review") return reviewDef(s.role as "reviewer-a" | "reviewer-b");
   if (s.stage === "qa") return qaDef("automation");
   return STAGES[s.stage]!;
@@ -207,7 +258,14 @@ interface Expectation {
   evidence: string;
 }
 
-function scriptChecks(c: Case, root: string, outcome: { ok: boolean; error?: string }, header: Record<string, unknown> | undefined, changed: string[]): Expectation[] {
+function scriptChecks(
+  c: Case,
+  root: string,
+  outcome: { ok: boolean; error?: string },
+  header: Record<string, unknown> | undefined,
+  changed: string[],
+  log: (name: string, text: string) => void,
+): Expectation[] {
   const k = c.setup.checks;
   const out: Expectation[] = [];
   const add = (text: string, passed: boolean, evidence: string) => out.push({ text, passed, evidence });
@@ -237,6 +295,7 @@ function scriptChecks(c: Case, root: string, outcome: { ok: boolean; error?: str
     const missing = changed.filter((f) => !listed.has(f));
     add("filesChanged lists every file the Developer changed", missing.length === 0, missing.length ? `not listed: ${missing.join(", ")}` : `listed: ${[...listed].join(", ")}`);
   }
+  if (c.setup.stage === "journeys") out.push(...journeysChecks(k, root, header, changed, log));
   return out;
 }
 
@@ -272,14 +331,17 @@ async function llmGrade(c: Case, outputs: string): Promise<Expectation[]> {
 
 async function runOne(c: Case, toolkitRoot: string, runDir: string) {
   const started = Date.now();
-  const { root } = makeProject(c);
+  const { root } = c.setup.fixture === "counter-reflex" ? makeCounterProject(c) : makeProject(c);
   const store = new ProjectStore(root);
   const recorder = new Recorder(new ClaudeRunner());
   const def = stageDef(c.setup);
-  const outcome = await runStage(store, recorder, store.loadConfig(), store.loadAsk("ASK-1"), def, "web", { commit: false, toolkitRoot });
+  const client = def.perClient ? "web" : undefined;
+  const meta = store.loadAsk("ASK-1");
+  const outcome = await runStage(store, recorder, store.loadConfig(), meta, def, client, { commit: false, toolkitRoot });
   const durationMs = Date.now() - started;
 
-  const plan = def.plan({ root, meta: store.loadAsk("ASK-1"), config: store.loadConfig(), client: "web" });
+  // The deliverable's path as planned before the run (apply may have moved the ask on).
+  const plan = def.plan({ root, meta, config: store.loadConfig(), client });
   const primary = join(root, plan.primary.path);
   const deliverable = existsSync(primary) ? readFileSync(primary, "utf8") : "(not written)";
   let header: Record<string, unknown> | undefined;
@@ -288,15 +350,19 @@ async function runOne(c: Case, toolkitRoot: string, runDir: string) {
   } catch {
     header = undefined;
   }
+  // The journeys stage writes the shared spec and must leave every client alone; other roles work in web/.
+  const journeysStage = c.setup.stage === "journeys";
+  const clientDirs = journeysStage ? ["web", "ios", "android"] : ["web"];
+  const workDirs = journeysStage ? ["contract", "journeys"] : ["web"];
   // Not via git(), which trims: porcelain lines start with a two-letter status that may begin with a space.
-  const changed = sh(root, "git", ["status", "--porcelain", "--untracked-files=all", "--", "web"])
+  const changed = sh(root, "git", ["status", "--porcelain", "--untracked-files=all", "--", ...clientDirs])
     .split("\n")
     .filter(Boolean)
     .map((l) => l.slice(3).trim());
   const codeDiff = (() => {
     try {
-      git(root, "add", "-A", "--", "web");
-      return git(root, "diff", "--cached", "--", "web");
+      git(root, "add", "-A", "--", ...workDirs.filter((d) => existsSync(join(root, d))));
+      return git(root, "diff", "--cached", "--", ...workDirs);
     } catch {
       return "";
     }
@@ -306,18 +372,24 @@ async function runOne(c: Case, toolkitRoot: string, runDir: string) {
   const out = join(runDir, "outputs");
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "deliverable.md"), deliverable);
-  writeFileSync(join(out, "code.diff"), codeDiff || "(no code changes)\n");
+  writeFileSync(join(out, journeysStage ? "spec.diff" : "code.diff"), codeDiff || "(no changes)\n");
   writeFileSync(join(out, "tool-calls.md"), `# What the role did\n\n${calls.text}\n`);
   writeFileSync(join(out, "result.json"), JSON.stringify({ ok: outcome.ok, error: outcome.error, usage: recorder.last?.usage, changed }, null, 2));
 
-  const scripted = scriptChecks(c, root, outcome, header, changed);
+  const logs: string[] = [];
+  const log = (name: string, text: string) => {
+    writeFileSync(join(out, name), text);
+    logs.push(text);
+  };
+  const scripted = scriptChecks(c, root, outcome, header, changed, log);
   const graded = await llmGrade(
     c,
     [
       `### Deliverable (${plan.primary.path})`,
       deliverable,
-      "### Code changes the role made (diff)",
-      (codeDiff || "(none)").slice(0, 20000),
+      journeysStage ? "### Contracts and journeys the role wrote or changed (diff)" : "### Code changes the role made (diff)",
+      (codeDiff || "(none)").slice(0, journeysStage ? 40000 : 20000),
+      ...(logs.length ? ["### The journeys, run by the harness against the Counter", logs.join("\n\n").slice(0, 12000)] : []),
       "### Tool calls",
       calls.text.slice(0, 8000),
       `### Orchestrator result: ${outcome.ok ? "stage succeeded" : `stage failed: ${outcome.error}`}`,
@@ -376,7 +448,7 @@ async function main() {
     for (let k = 1; k <= Number(values.runs); k++) jobs.push({ c, runDir: join(caseDir, config, `run-${k}`) });
   }
   console.log(`${jobs.length} runs (${cases.length} cases × ${values.runs}), ${config}, prompts from ${relative(TOOLKIT_ROOT, toolkitRoot) || "plugins/"}`);
-  nodeModules();
+  if (cases.some((c) => c.setup.fixture === "lists-web")) nodeModules();
   let cost = 0;
   let next = 0;
   const worker = async () => {

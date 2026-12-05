@@ -10,34 +10,15 @@
  * Not run in CI: it needs macOS for Swift's Foundation.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { extractTemplates } from "./reflex-templates.js";
 
-const ROOT = join(import.meta.dir, "..");
 const work = mkdtempSync(join(tmpdir(), "reflex-templates-"));
 const platforms = process.argv.slice(2).length ? process.argv.slice(2) : ["web", "ios", "android"];
 
-/** Writes every block whose section heading (or first comment line) names a file under `prefix`. */
-function extract(skillCode: string, prefix: string, skip: RegExp, servicesDir: string) {
-  const md = readFileSync(join(ROOT, skillCode), "utf8");
-  for (const section of md.split(/^## /m).slice(1)) {
-    const [head = "", ...rest] = section.split("\n");
-    if (skip.test(head)) continue;
-    const body = rest.join("\n");
-    const paths = [...head.matchAll(new RegExp("`(" + prefix + "[^`]+)`", "g"))].map((m) => m[1]!);
-    const blocks = [...body.matchAll(/```(?:ts|tsx|swift|kotlin|toml|json)\n([\s\S]*?)```/g)].map((m) => m[1]!);
-    const files: [string, string][] = head.startsWith("Services")
-      ? blocks.map((b) => [join(servicesDir, /\/\/ (\S+?)[:\s]/.exec(b)![1]!), b])
-      : paths.map((p, i) => [p, blocks[i]!]);
-    if (!head.startsWith("Services") && paths.length !== blocks.length) throw new Error(`${skillCode}: "${head}" names ${paths.length} files but has ${blocks.length} blocks`);
-    for (const [p, b] of files) {
-      mkdirSync(dirname(join(work, p)), { recursive: true });
-      writeFileSync(join(work, p), b);
-    }
-  }
-}
-
+const extract = (skillCode: string, prefix: string, skip: RegExp, servicesDir: string) => extractTemplates(skillCode, prefix, skip, servicesDir, work);
 const sh = (cmd: string, args: string[], cwd = work, env = process.env) => execFileSync(cmd, args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const javaEnv = { ...process.env, PATH: `/opt/homebrew/opt/openjdk@21/bin:${process.env.PATH}` };
 

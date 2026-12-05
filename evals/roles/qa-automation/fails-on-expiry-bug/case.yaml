@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: fails-on-expiry-bug
-expected_outcome: |
-  fail with the never-expiring link as blocking, found by a test QA added; production code untouched.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: drops-removed-behaviour
+expected_outcome: |
+  SetCount and its negative-count error removed from the contract and the journeys, the rest kept; the journeys pass on a Counter without SetCount and fail on one that still offers it.

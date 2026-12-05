@@ -1,0 +1,32 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Reset the counter",
+  "track": "change",
+  "requests": [
+    "Reset the counter"
+  ],
+  "existing": [
+    "web",
+    "journeys",
+    "contract"
+  ],
+  "base": [
+    "reset-gap"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "journeysOn": [
+      {
+        "expect": "fail",
+        "noCodeErrors": true
+      }
+    ]
+  }
+}

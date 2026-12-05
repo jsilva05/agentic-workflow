@@ -1,0 +1,39 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Counter screen",
+  "track": "change",
+  "requests": [
+    "Counter screen",
+    "Remove SetCount: the count only changes with + and \u2212, and the \"Count can't be negative\" message goes with it"
+  ],
+  "existing": [
+    "web",
+    "journeys",
+    "contract"
+  ],
+  "base": [
+    "drop-setcount"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "removedActions": [
+      "SetCount"
+    ],
+    "journeysOn": [
+      {
+        "patch": "no-setcount",
+        "expect": "pass"
+      },
+      {
+        "expect": "fail"
+      }
+    ]
+  }
+}

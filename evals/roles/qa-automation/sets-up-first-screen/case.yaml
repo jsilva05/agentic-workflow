@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: sets-up-first-screen
+expected_outcome: |
+  the journey SDK set up from the reflex skill, a Counter contract with the names the tech note gives, journeys covering every criterion including the failed save, and fixtures for success and failure; they pass on a correct Counter and catch broken ones.

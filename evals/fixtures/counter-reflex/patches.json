@@ -1,0 +1,189 @@
+{
+  "cap": {
+    "description": "The cap at 10, as the tech note names it: canIncrement, notice, the refusal in error.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "  canDecrement: boolean;\n",
+        "to": "  canDecrement: boolean;\n  canIncrement: boolean;\n  notice: string | null;\n"
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "const state = (count: number",
+        "to": "const MAX = 10;\n\nconst state = (count: number"
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "  canDecrement: count > 0,\n",
+        "to": "  canDecrement: count > 0,\n  canIncrement: count < MAX,\n  notice: count >= MAX ? \"Maximum reached\" : null,\n"
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "case \"Increment\": return [state(s.count + 1), []];",
+        "to": "case \"Increment\": return s.canIncrement ? [state(s.count + 1), []] : [s, []];"
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "[{ ...s, error: \"Count can't be negative\" }, []] : [state(a.count), []];",
+        "to": "[{ ...s, error: \"Count can't be negative\" }, []] : a.count > MAX ? [{ ...s, error: \"The maximum is 10\" }, []] : [state(a.count), []];"
+      }
+    ]
+  },
+  "cap-off-by-one": {
+    "extends": "cap",
+    "description": "Stops at 11 instead of 10.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "const MAX = 10;",
+        "to": "const MAX = 11;"
+      }
+    ]
+  },
+  "cap-notice-text": {
+    "extends": "cap",
+    "description": "The notice says \"Max reached\".",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "\"Maximum reached\"",
+        "to": "\"Max reached\""
+      }
+    ]
+  },
+  "cap-setcount-uncapped": {
+    "extends": "cap",
+    "description": "SetCount accepts counts above 10.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "a.count > MAX ?",
+        "to": "a.count > 1000 ?"
+      }
+    ]
+  },
+  "cap-increment-past": {
+    "extends": "cap",
+    "description": "Increment at 10 goes to 11.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "s.canIncrement ? [state(s.count + 1), []] : [s, []]",
+        "to": "[state(s.count + 1), []]"
+      }
+    ]
+  },
+  "cap-error-text": {
+    "extends": "cap",
+    "description": "The refusal says \"Maximum is 10\".",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "\"The maximum is 10\"",
+        "to": "\"Maximum is 10\""
+      }
+    ]
+  },
+  "cap-notice-sticks": {
+    "extends": "cap",
+    "description": "The notice stays after going back down from 10.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "case \"Decrement\": return s.canDecrement ? [state(s.count - 1), []] : [s, []];",
+        "to": "case \"Decrement\": return s.canDecrement ? [state(s.count - 1, { notice: s.notice }), []] : [s, []];"
+      }
+    ]
+  },
+  "cap-flag-wrong": {
+    "extends": "cap",
+    "description": "canIncrement is true even at 10.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "  canIncrement: count < MAX,\n",
+        "to": "  canIncrement: true,\n"
+      }
+    ]
+  },
+  "counter-decrement-below-zero": {
+    "description": "Decrement at 0 goes to -1.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "s.canDecrement ? [state(s.count - 1), []] : [s, []]",
+        "to": "[state(s.count - 1), []]"
+      }
+    ]
+  },
+  "counter-negative-accepted": {
+    "description": "SetCount -1 is accepted.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "a.count < 0 ?",
+        "to": "a.count < -1000 ?"
+      }
+    ]
+  },
+  "counter-save-error-text": {
+    "description": "A failed save says \"Save failed.\"",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "error: \"Couldn't save. Try again.\" }",
+        "to": "error: \"Save failed.\" }"
+      }
+    ]
+  },
+  "counter-saving-sticks": {
+    "description": "saving stays true after a successful save.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "case \"saved\": return [{ ...s, saving: false }, []];",
+        "to": "case \"saved\": return [{ ...s, saving: true }, []];"
+      }
+    ]
+  },
+  "counter-failed-save-loses-count": {
+    "description": "A failed save resets the count to 0.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "case \"saveFailed\": return [{ ...s, saving: false, error: \"Couldn't save. Try again.\" }, []];",
+        "to": "case \"saveFailed\": return [{ ...state(0), error: \"Couldn't save. Try again.\" }, []];"
+      }
+    ]
+  },
+  "counter-decrement-flag": {
+    "description": "canDecrement is true even at 0.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "  canDecrement: count > 0,\n",
+        "to": "  canDecrement: true,\n"
+      }
+    ]
+  },
+  "no-setcount": {
+    "description": "SetCount removed from Core and the node.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "  | { type: \"SetCount\"; count: number }\n",
+        "to": ""
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "          case \"SetCount\": return a.count < 0 ? [{ ...s, error: \"Count can't be negative\" }, []] : [state(a.count), []];\n",
+        "to": ""
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterNode.ts",
+        "from": "      {\n        name: \"SetCount\",\n        input: { type: \"object\", properties: { count: { type: \"integer\" } }, required: [\"count\"] },\n        run: (input) => vm.send({ type: \"SetCount\", count: integerField(input, \"count\") }),\n      },\n",
+        "to": ""
+      }
+    ]
+  }
+}
