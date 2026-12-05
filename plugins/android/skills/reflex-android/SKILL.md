@@ -19,7 +19,7 @@ android/
 ```
 
 - **`:core` is a plain JVM module.** That's the guard: an `android.*` or `androidx.*` import doesn't compile there. If Core needs a device capability, declare an interface in Core and implement it in `:app`.
-- Core and the CLI need a JDK (21) and Gradle only; `:app` needs the Android SDK (`ANDROID_HOME`). When the SDK isn't installed, leave `:app` out of `settings.gradle.kts`.
+- Core and the CLI need a JDK (21) and Gradle only; `:app` needs the Android SDK, which Gradle finds through `ANDROID_HOME` (already set in your environment when it's installed). Don't try to confirm the SDK by listing its folder or printing variables: those may be refused, and a refusal says nothing about the SDK. Build `:app` and let Gradle answer. Only an error like "SDK location not found" means the SDK is missing: then leave `:app` out of `settings.gradle.kts` and report it as a blocker.
 - `gradlew` finds the JDK through `JAVA_HOME` (or `java` on the PATH). If it says "Unable to locate a Java Runtime", that's the machine's setup, not your code: report it as a blocker naming `JAVA_HOME`, rather than working around it.
 - Use the version catalog; Renovate keeps versions current.
 
@@ -52,7 +52,7 @@ Each external capability is an interface in `core/.../services/` (`HttpClient`, 
 - `android/gradlew -p android :core:test` for unit tests.
 - `android/gradlew -p android :cli:installDist`, then `android/cli/build/install/cli/bin/cli --fixtures journeys/fixtures/<name>.json` and `ls` / `do ...` to walk the screen.
 - `bun run --cwd journeys test:android` for the journeys.
-- `android/gradlew -p android :app:assembleDebug` when the Android SDK is installed and the task touches screens.
+- `android/gradlew -p android :app:assembleDebug :app:lintDebug` when the task touches screens. An emulator isn't needed: Core tests and the journeys cover behaviour, and QA does the visual checks. Write the Compose code, compile and lint it, and report anything you couldn't check by eye.
 
 ## Setting up android/ from scratch
 
