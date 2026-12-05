@@ -10,9 +10,9 @@ import { newAsk, runAsk } from "../src/commands/new.js";
 import { detail, summary } from "../src/commands/status.js";
 import { DevReportHeader, ProjectConfig, TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
 import { allowedToolsFor, loadInstructions, skillReading } from "../src/roles.js";
-import { allowedToolsArgs, readSessionUsage, readUsage, transcriptPath } from "../src/runner/claude.js";
+import { allowedToolsArgs, readSessionUsage, readUsage, readUsageLimit, transcriptPath } from "../src/runner/claude.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";
-import type { RoleRun } from "../src/runner/types.js";
+import type { RoleRun, RunResult } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
 import { loadToolkit } from "../src/toolkit.js";
 
@@ -400,5 +400,49 @@ describe("helpers", () => {
     const real = '{"total_cost_usd":0.0057,"usage":{"input_tokens":2,"output_tokens":4,"cache_creation_input_tokens":28631,"cache_read_input_tokens":0}}';
     expect(readUsage(real)).toEqual({ inputTokens: 2, outputTokens: 4, cacheReadTokens: 0, cacheWriteTokens: 28631, costUsd: 0.0057 });
     expect(readUsage("not json")).toBeUndefined();
+  });
+
+  it("recognises Claude Code's usage-limit reply", () => {
+    const message = "You've hit your 5-hour limit · resets 8:10pm (Europe/Lisbon)";
+    expect(readUsageLimit(JSON.stringify({ is_error: true, result: message }))).toBe(message);
+    expect(readUsageLimit(JSON.stringify({ is_error: true, result: "Something else broke" }))).toBeUndefined();
+    // Shape of the synthetic reply in a real transcript (Claude Code 2.1).
+    const transcript = join(root, "t.jsonl");
+    writeFileSync(
+      transcript,
+      ['{"type":"user","message":{"content":"hi"}}', JSON.stringify({ type: "assistant", apiError: "usage_limit_reached", error: "rate_limit", isApiErrorMessage: true, message: { model: "<synthetic>", content: [{ type: "text", text: message }] } }), ""].join("\n"),
+    );
+    expect(readUsageLimit("", transcript)).toBe(message);
+    expect(readUsageLimit("", join(root, "missing.jsonl"))).toBeUndefined();
+  });
+});
+
+describe("usage limit", () => {
+  /** Like the stub, but the given role hits the usage limit (once) instead of working. */
+  class LimitedRunner extends StubRunner {
+    constructor(private limitedRole: string) {
+      super((run, out) => (out.endsWith("tech-note.md") ? techNote("change")() : defaultContent(run, out)));
+    }
+    override async run(run: RoleRun): Promise<RunResult> {
+      if (run.role !== this.limitedRole) return super.run(run);
+      this.limitedRole = "";
+      this.runs.push(run);
+      return { exitCode: 1, usageLimit: "You've hit your 5-hour limit · resets 8:10pm" };
+    }
+  }
+
+  it("pauses the whole run without blocking, and resumes where it stopped", async () => {
+    const runner = new LimitedRunner("qa-automation");
+    const first = await newAsk(store, runner, "x", { journeys: passing, commit: false });
+
+    // Nothing runs after the limit: every role would fail the same way.
+    expect(steps(runner)).toEqual(["architect", "qa-automation"]);
+    expect(first.stopped.web).toBe("paused: usage limit: You've hit your 5-hour limit · resets 8:10pm");
+    expect(first.meta.clients.web!.blocked).toBe(false);
+    expect(store.loadEvents("ASK-1").at(-1)).toMatchObject({ type: "stage.failed", role: "qa-automation", error: "usage limit: You've hit your 5-hour limit · resets 8:10pm" });
+
+    const second = await runAsk(store, runner, "ASK-1", { journeys: passing, commit: false });
+    expect(steps(runner).slice(2, 3)).toEqual(["qa-automation"]);
+    expect(second.meta.clients.web!.stage).toBe("done");
   });
 });

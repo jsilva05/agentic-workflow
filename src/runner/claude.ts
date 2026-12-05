@@ -31,7 +31,8 @@ export class ClaudeRunner implements RoleRunner {
       child.on("error", (e) => reject(spawnError(e, this.bin)));
       child.on("exit", (code) => {
         const transcript = transcriptPath(run.cwd, sessionId);
-        resolve({ exitCode: code ?? 1, usage: readSessionUsage(transcript), transcriptPath: transcript });
+        const usageLimit = readUsageLimit("", transcript);
+        resolve({ exitCode: code ?? 1, usage: readSessionUsage(transcript), transcriptPath: transcript, ...(usageLimit && { usageLimit }) });
       });
     });
   }
@@ -59,7 +60,11 @@ export class ClaudeRunner implements RoleRunner {
       let out = "";
       child.stdout.on("data", (d: Buffer) => (out += d.toString()));
       child.on("error", (e) => reject(spawnError(e, this.bin)));
-      child.on("exit", (code) => resolve({ exitCode: code ?? 1, usage: readUsage(out), transcriptPath: transcriptPath(run.cwd, sessionId) }));
+      child.on("exit", (code) => {
+        const transcript = transcriptPath(run.cwd, sessionId);
+        const usageLimit = code === 0 ? undefined : readUsageLimit(out, transcript);
+        resolve({ exitCode: code ?? 1, usage: readUsage(out), transcriptPath: transcript, ...(usageLimit && { usageLimit }) });
+      });
     });
   }
 }
@@ -87,6 +92,35 @@ export function readUsage(stdout: string): RunResult["usage"] {
   } catch {
     return undefined;
   }
+}
+
+const LIMIT_TEXT = /hit your .*limit|usage limit/i;
+
+/**
+ * Claude Code's message when the account hit its usage limit, or undefined. Its transcript
+ * marks the synthetic reply with `apiError: "usage_limit_reached"`; the `-p` JSON result
+ * carries the same text. Neither is a public format, so both are read defensively.
+ */
+export function readUsageLimit(stdout: string, transcript?: string): string | undefined {
+  try {
+    const r = JSON.parse(stdout) as { is_error?: unknown; result?: unknown };
+    if (r.is_error === true && typeof r.result === "string" && LIMIT_TEXT.test(r.result)) return r.result.trim();
+  } catch {
+    /* not JSON: look in the transcript */
+  }
+  if (!transcript || !existsSync(transcript)) return undefined;
+  for (const line of readFileSync(transcript, "utf8").split("\n")) {
+    if (!line.includes("usage_limit_reached")) continue;
+    try {
+      const entry = JSON.parse(line) as { apiError?: unknown; message?: { content?: { type?: string; text?: string }[] } };
+      if (entry.apiError !== "usage_limit_reached") continue;
+      const text = entry.message?.content?.find((c) => c.type === "text")?.text?.trim();
+      return text || "usage limit reached";
+    } catch {
+      /* a torn line */
+    }
+  }
+  return undefined;
 }
 
 /**

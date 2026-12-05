@@ -28,6 +28,8 @@ export interface RunResult {
   usage?: Usage;
   /** Claude Code's transcript of the run, when the runner knows where it is. */
   transcriptPath?: string;
+  /** Set when the account hit its usage limit: Claude Code's message, e.g. "You've hit your 5-hour limit · resets 8:10pm". */
+  usageLimit?: string;
 }
 
 /** Runs one role in a fresh process. Swappable so the pipeline can be tested without Claude. */
