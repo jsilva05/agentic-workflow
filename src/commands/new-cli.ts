@@ -62,6 +62,10 @@ function report(store: ProjectStore, result: AdvanceResult) {
     console.log(`\nFix the cause, then resume with: orchestrator run ${result.meta.id}`);
     process.exitCode = 1;
   }
+  if (result.leftovers?.length) {
+    console.log(`\nUncommitted files in the project (no stage committed them; commit, ignore or delete each):`);
+    for (const f of result.leftovers) console.log(`  ${f}`);
+  }
   console.log("");
   console.log(detail(store, result.meta.id));
 }

@@ -51,6 +51,25 @@ export function askCommits(cwd: string, id: string, askDir: string): Commit[] {
     });
 }
 
+/**
+ * Files with changes git hasn't committed (new, modified or deleted; ignored files
+ * left out), relative to the repo root. Undefined outside a repo.
+ */
+export function uncommittedFiles(cwd: string): string[] | undefined {
+  const out = tryGit(cwd, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+  if (out === undefined) return undefined;
+  const entries = out.split("\0");
+  const files: string[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    if (entry.length < 4) continue;
+    files.push(entry.slice(3));
+    // A rename or copy is followed by its source path.
+    if (entry[0] === "R" || entry[0] === "C") i++;
+  }
+  return files;
+}
+
 /** Short sha of HEAD, or undefined outside a repo or before the first commit. */
 export function headSha(cwd: string): string | undefined {
   return tryGit(cwd, ["rev-parse", "--short", "HEAD"])?.trim() || undefined;
