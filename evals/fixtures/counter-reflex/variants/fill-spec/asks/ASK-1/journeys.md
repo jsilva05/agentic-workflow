@@ -23,4 +23,4 @@ fixtures: []
 - Reuses counter-saves.
 
 ## Notes for the Developers
-- Fill at 20 only clears `error`; nothing else (`saving` included) changes.
+- Fill, from any count, sets `count` to 20 (with its derived fields, `canIncrement` and `notice`) and clears `error`. Nothing else changes: `saving` stays as it was, so a save in flight carries on and reports its own result.
