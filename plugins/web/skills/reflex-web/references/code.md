@@ -114,17 +114,14 @@ export type CounterAction =
 
 type CounterMessage = { type: "saved" } | { type: "saveFailed"; reason: string };
 
-const state = (count: number, extra: Partial<CounterState> = {}): CounterState => ({
-  count,
-  canDecrement: count > 0,
-  saving: false,
-  error: null,
-  ...extra,
-});
+const initial = (count: number): CounterState => ({ count, canDecrement: count > 0, saving: false, error: null });
+
+/** A new count and what derives from it. Only that: a save in flight keeps `saving` until it answers. */
+const counted = (s: CounterState, count: number): CounterState => ({ ...s, count, canDecrement: count > 0, error: null });
 
 export class CounterViewModel extends ViewModel<CounterState, CounterAction, CounterMessage> {
-  constructor(private readonly store: CounterStore, initial = 0) {
-    super(state(initial));
+  constructor(private readonly store: CounterStore, start = 0) {
+    super(initial(start));
   }
 
   protected update(s: CounterState, m: Wrapped<CounterAction, CounterMessage>): [CounterState, Effect<Wrapped<CounterAction, CounterMessage>>[]] {
@@ -132,9 +129,9 @@ export class CounterViewModel extends ViewModel<CounterState, CounterAction, Cou
       case "viewAction": {
         const a = m.action;
         switch (a.type) {
-          case "Increment": return [state(s.count + 1), []];
-          case "Decrement": return s.canDecrement ? [state(s.count - 1), []] : [s, []];
-          case "SetCount": return a.count < 0 ? [{ ...s, error: "Count can't be negative" }, []] : [state(a.count), []];
+          case "Increment": return [counted(s, s.count + 1), []];
+          case "Decrement": return s.canDecrement ? [counted(s, s.count - 1), []] : [s, []];
+          case "SetCount": return a.count < 0 ? [{ ...s, error: "Count can't be negative" }, []] : [counted(s, a.count), []];
           case "Save": {
             const count = s.count;
             const save: Effect<Wrapped<CounterAction, CounterMessage>> = async (send) => {

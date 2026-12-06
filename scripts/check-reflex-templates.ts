@@ -30,7 +30,28 @@ if (platforms.includes("web")) {
 if (platforms.includes("ios")) {
   extract("plugins/ios/skills/reflex-ios/references/code.md", "ios/", /^SwiftUI/, "ios/Core/Sources/Services");
   mkdirSync(join(work, "ios/Core/Tests"), { recursive: true });
-  writeFileSync(join(work, "ios/Core/Tests/CoreTests.swift"), "import Testing\n@testable import Core\n@Test @MainActor func increments() {\n  let vm = CounterViewModel(store: NoStore())\n  vm.send(.increment)\n  #expect(vm.state.count == 1)\n}\nstruct NoStore: CounterStore { func save(_ count: Int) async throws {} }\n");
+  writeFileSync(
+    join(work, "ios/Core/Tests/CoreTests.swift"),
+    [
+      "import Testing",
+      "@testable import Core",
+      "@Test @MainActor func increments() {",
+      "  let vm = CounterViewModel(store: NoStore())",
+      "  vm.send(.increment)",
+      "  #expect(vm.state.count == 1)",
+      "}",
+      // Counting while a save is in flight must not hide that it's still saving.
+      "@Test @MainActor func countingKeepsSaving() {",
+      "  let vm = CounterViewModel(store: SlowStore())",
+      "  vm.send(.save)",
+      "  vm.send(.increment)",
+      "  #expect(vm.state.saving && vm.state.count == 1)",
+      "}",
+      "struct NoStore: CounterStore { func save(_ count: Int) async throws {} }",
+      "struct SlowStore: CounterStore { func save(_ count: Int) async throws { try await Task.sleep(for: .seconds(60)) } }",
+      "",
+    ].join("\n"),
+  );
   console.log("ios: swift build…");
   sh("swift", ["build", "-c", "release"], join(work, "ios"));
   // With only the Command Line Tools, the first `swift test` after a clean build can fail with
