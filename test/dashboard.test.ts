@@ -139,6 +139,8 @@ describe("dashboard server", () => {
     expect(embedded.indexOf("mockupLink")).toBeLessThan(embedded.lastIndexOf("</body>"));
     // Arrow keys pressed inside a mockup reach the dashboard, which pages through the designs.
     expect(embedded).toContain("parent.postMessage({mockupKey:e.key}");
+    // And reports its content size, for fitting a tall mockup to the window.
+    expect(embedded).toContain("parent.postMessage({mockupSize:");
     // "Raw" (no ?embed) serves the file exactly as the Designer wrote it.
     const raw = await (await fetch(`${base}/api/asks/ASK-1/raw/web/design/share-dialog.html`)).text();
     expect(raw).not.toContain("mockupLink");
