@@ -108,17 +108,39 @@ export async function runStage(
   if (result.exitCode !== 0) return fail(`${def.role} exited with code ${result.exitCode}`);
   if (!existsSync(primaryAbs)) return fail(`${def.role} did not write ${plan.primary.path}`);
 
+  const accepted = acceptDeliverable(store, meta, def, client, ctx, plan, { durationMs: Date.now() - started, ...(result.usage && { usage: result.usage }) }, opts);
+  return accepted.ok ? accepted : fail(accepted.error);
+}
+
+/**
+ * Trust a stage's primary deliverable once its header is valid and checks out: record the stage
+ * as completed, move the ask on, commit. On a problem, changes nothing and says what's wrong.
+ * runStage uses it after a role's run; `orchestrator approve` after the user approves a design.
+ */
+export function acceptDeliverable(
+  store: ProjectStore,
+  meta: AskMeta,
+  def: StageDef,
+  client: ClientId | undefined,
+  ctx: PlanContext,
+  plan: ReturnType<StageDef["plan"]>,
+  run: { durationMs: number; usage?: RunResult["usage"] },
+  opts: Pick<EngineOptions, "commit">,
+  label?: string,
+): { ok: true; meta: AskMeta } | { ok: false; error: string } {
+  const base = { stage: def.stage, role: def.role, ...(client && { client }) };
+  const primaryAbs = join(store.root, plan.primary.path);
   let header: unknown;
   try {
     header = parseDeliverable(readFileSync(primaryAbs, "utf8"), def.header).header;
   } catch (e) {
-    return fail(`${plan.primary.path}: ${(e as Error).message}`);
+    return { ok: false, error: `${plan.primary.path}: ${(e as Error).message}` };
   }
   if (client && (header as { client?: string }).client !== client) {
-    return fail(`${plan.primary.path} is for client "${(header as { client?: string }).client}", expected "${client}"`);
+    return { ok: false, error: `${plan.primary.path} is for client "${(header as { client?: string }).client}", expected "${client}"` };
   }
   const problem = def.verify?.(header, ctx);
-  if (problem) return fail(problem);
+  if (problem) return { ok: false, error: problem };
 
   if (def === INTAKE) {
     store.appendEvent(meta.id, { type: "track.set", track: (header as { track: NonNullable<AskMeta["track"]> }).track, by: "architect" });
@@ -130,8 +152,8 @@ export async function runStage(
     deliverables: [plan.primary.path, ...plan.extraOutputs, ...(def.extraDeliverables?.(header, ctx) ?? [])]
       .filter((p) => existsSync(join(store.root, p)))
       .map((p) => relative(dir, join(store.root, p))),
-    durationMs: Date.now() - started,
-    ...(result.usage && { usage: result.usage }),
+    durationMs: run.durationMs,
+    ...(run.usage && { usage: run.usage }),
   });
 
   const updated = def.apply
@@ -146,9 +168,9 @@ export async function runStage(
   if (opts.commit) {
     // No commit.created event: it could only be written after its own commit, leaving
     // events.jsonl dirty. Git keeps the commits; their messages start with the ask id.
-    commitPaths(store.root, plan.commitPaths, `${meta.id}: ${def.label ? def.label(ctx) : `${def.stage}${client ? ` (${client})` : ""}`}`);
+    commitPaths(store.root, plan.commitPaths, `${meta.id}: ${label ?? (def.label ? def.label(ctx) : `${def.stage}${client ? ` (${client})` : ""}`)}`);
   }
-  return { meta: saved, ok: true };
+  return { ok: true, meta: saved };
 }
 
 export interface AdvanceResult {

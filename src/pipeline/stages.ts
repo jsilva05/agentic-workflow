@@ -213,17 +213,24 @@ export const DESIGN: StageDef<typeof DesignHeader> = {
     const { abs, rel } = relPaths(ctx);
     const c = abs.client(clientOf(ctx));
     const update = updateInPlace(ctx, c.designDoc);
+    // A session that ended before the user approved left its design behind: carry on from it.
+    const unapproved = update.inputs.length === 0 && existsSync(c.designDoc) && /^approved:\s*false\s*$/m.test(readFileSync(c.designDoc, "utf8").split(/^---$/m)[1] ?? "");
     return {
-      inputs: [rel(abs.techNote), OVERVIEW, ...update.inputs],
+      inputs: [rel(abs.techNote), OVERVIEW, ...update.inputs, ...(unapproved ? [rel(c.designDoc)] : [])],
       primary: { path: rel(c.designDoc), template: "design.md" },
       extraOutputs: [],
       notes: [
         `Put mockups in ${rel(c.design)}/.`,
         `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`,
         ...(ctx.dashboardUrl
-          ? [`The user sees your mockups live in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Files tab, ${rel(c.design).replace(`asks/${ctx.meta.id}/`, "")}/). Point them there, by file name, whenever you have something to show.`]
+          ? [`The user sees your mockups live in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Designs tab, ${ctx.client}). Point them there, by mockup name, whenever you have something to show.`]
           : []),
         ...update.notes,
+        ...(unapproved
+          ? [
+              `An earlier session with the user ended before they approved the design. Its design document is ${rel(c.designDoc)} (approved: false) and its mockups are in ${rel(c.design)}/. Don't start over: tell the user where the design stands and what was left open, then finish the review with them and set approved: true once they approve.`,
+            ]
+          : []),
       ],
       commitPaths: [rel(abs.dir)],
     };

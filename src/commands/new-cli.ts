@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { AskId, INTERACTIVE_ROLES, Stage } from "../formats/index.js";
 import type { AdvanceResult, EngineOptions } from "../pipeline/engine.js";
+import { approveDesign, designAwaitsApproval } from "./approve.js";
+import type { ClientId } from "../formats/index.js";
 import { ClaudeRunner } from "../runner/claude.js";
 import { PassingJourneyRunner } from "../pipeline/journeys.js";
 import { StubRunner } from "../runner/stub.js";
@@ -58,7 +60,15 @@ function engineOptions(flags: RunFlags, dashboardUrl?: string): EngineOptions {
 function report(store: ProjectStore, result: AdvanceResult) {
   console.log("");
   for (const [client, why] of Object.entries(result.stopped)) console.log(`${client}: ${why}`);
-  if (Object.values(result.stopped).some((w) => w.startsWith("blocked"))) {
+  // A Designer's session that ended before the user approved: approve from here, or reopen it.
+  const unapproved = Object.keys(result.stopped).filter((c) => result.meta.clients[c]?.stage === "design" && designAwaitsApproval(store, result.meta.id, c as ClientId));
+  for (const c of unapproved) {
+    console.log(`\n${c}'s design is written but not approved. Look at it on the dashboard (Designs tab), then either:`);
+    console.log(`  orchestrator approve ${result.meta.id} ${c}     approve it as it is and carry on`);
+    console.log(`  orchestrator run ${result.meta.id}             reopen the Designer to change it (it picks up where it left off)`);
+  }
+  if (unapproved.length) process.exitCode = 1;
+  else if (Object.values(result.stopped).some((w) => w.startsWith("blocked"))) {
     console.log(`\nFix the cause, then resume with: orchestrator run ${result.meta.id}`);
     process.exitCode = 1;
   } else if (Object.values(result.stopped).some((w) => w.startsWith("paused: usage limit"))) {
@@ -95,4 +105,12 @@ export async function runIterate(askId: string, change: string, flags: RunFlags)
 export function runStatus(askId: string | undefined, flags: ProjectFlags) {
   const store = new ProjectStore(resolve(flags.project));
   console.log(askId ? detail(store, AskId.parse(askId.toUpperCase())) : summary(store));
+}
+
+export async function runApprove(askId: string, client: string, flags: ProjectFlags & { commit: boolean }) {
+  const store = new ProjectStore(resolve(flags.project));
+  const id = AskId.parse(askId.toUpperCase());
+  const meta = approveDesign(store, id, client as ClientId, { commit: flags.commit });
+  console.log(`Approved ${client}'s design for ${id}. ${client} is now at ${meta.clients[client]!.stage}.`);
+  console.log(`Carry on with: orchestrator run ${id}`);
 }

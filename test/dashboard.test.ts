@@ -179,6 +179,6 @@ describe("the Designer and the dashboard", () => {
     const runner = new StubRunner();
     await newAsk(store, runner, "x", { commit: false, stopAfter: "design", dashboardUrl: "http://localhost:4318/" });
     const designer = runner.runs.find((r) => r.role === "designer")!;
-    expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Files tab, web/design/)");
+    expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Designs tab, web)");
   });
 });
