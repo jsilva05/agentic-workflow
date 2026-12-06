@@ -15,7 +15,7 @@ import {
 import { runDashboard, type DashboardFlags } from "./commands/dashboard-cli.js";
 import { runInit, type InitFlags } from "./commands/init-cli.js";
 import { runRender, type RenderFlags } from "./commands/render-cli.js";
-import { runIterate, runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
+import { runApprove, runIterate, runNew, runRun, runStatus, type ProjectFlags, type RunFlags } from "./commands/new-cli.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -84,6 +84,14 @@ program
   .option("--no-dashboard", "don't start the dashboard or open it in the browser")
   .option("--stop-after <stage>", "stop once this stage is done")
   .action(withErrors((askId: string, change: string, flags: RunFlags) => runIterate(askId, change, flags)));
+program
+  .command("approve")
+  .description("Approve a client's design after its Designer's session ended without it (look at it on the dashboard first)")
+  .argument("<askId>", "e.g. ASK-3")
+  .argument("<client>", "e.g. android")
+  .option("-C, --project <dir>", "project folder", ".")
+  .option("--no-commit", "don't commit the approval")
+  .action(withErrors((askId: string, client: string, flags: ProjectFlags & { commit: boolean }) => runApprove(askId, client, flags)));
 program
   .command("status")
   .description("Show where asks stand, or one ask's full history")

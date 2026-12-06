@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { PassingJourneyRunner } from "../src/pipeline/journeys.js";
 const passing = new PassingJourneyRunner();
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { newAsk, runAsk } from "../src/commands/new.js";
 import { detail, summary } from "../src/commands/status.js";
+import { approveDesign, designAwaitsApproval } from "../src/commands/approve.js";
 import { DevReportHeader, ProjectConfig, TechNoteHeader, parseDeliverable } from "../src/formats/index.js";
 import { allowedToolsFor, loadInstructions, skillReading } from "../src/roles.js";
 import { allowedToolsArgs, readSessionUsage, readUsage, readUsageLimit, transcriptPath } from "../src/runner/claude.js";
@@ -350,6 +351,45 @@ describe("design mockups", () => {
       commit: false,
     });
     expect(stopped.web).toMatch(/mockups that don't exist: asks\/ASK-1\/web\/design\/gone.html/);
+  });
+
+  // The user left the Designer's session before approving: the design is there, unapproved.
+  const unapproved = (run: RoleRun) => {
+    mkdirSync(join(root, "asks/ASK-1/web/design"), { recursive: true });
+    writeFileSync(join(root, "asks/ASK-1/web/design/share.html"), "<html></html>");
+    return doc(`client: ${run.client}\napproved: false\nmockups: ["share.html"]`);
+  };
+
+  it("reopens the Designer on the unapproved design, to carry on from it", async () => {
+    const first = await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": unapproved }), "x", { commit: false });
+    expect(first.stopped.web).toMatch(/blocked at design/);
+
+    const runner = stub({ "design/design.md": design('["share.html"]') });
+    await runAsk(store, runner, "ASK-1", { commit: false, stopAfter: "design" });
+    const designer = runner.runs.find((r) => r.role === "designer")!;
+    expect(designer.inputs).toContain("asks/ASK-1/web/design/design.md");
+    expect(designer.task).toContain("ended before they approved the design");
+    expect(store.loadAsk("ASK-1").clients.web!.stage).toBe("journeys");
+  });
+
+  it("approves a design from the command line, so the ask carries on", async () => {
+    await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": unapproved }), "x", { commit: false });
+    expect(designAwaitsApproval(store, "ASK-1", "web")).toBe(true);
+
+    const meta = approveDesign(store, "ASK-1", "web", { commit: false });
+    expect(meta.clients.web).toMatchObject({ stage: "journeys", blocked: false });
+    expect(readFileSync(join(root, "asks/ASK-1/web/design/design.md"), "utf8")).toMatch(/^approved: true$/m);
+    expect(store.loadEvents("ASK-1").at(-1)).toMatchObject({ type: "stage.completed", stage: "design", client: "web", deliverables: ["web/design/design.md", "web/design/share.html"] });
+    // Not again: the design stage is done.
+    expect(() => approveDesign(store, "ASK-1", "web", { commit: false })).toThrow(/isn't waiting for a design approval/);
+  });
+
+  it("refuses to approve a design that doesn't check out, and leaves it as it was", async () => {
+    const broken = (run: RoleRun) => doc(`client: ${run.client}\napproved: false\nmockups: ["gone.html"]`);
+    await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": broken }), "x", { commit: false });
+    expect(() => approveDesign(store, "ASK-1", "web", { commit: false })).toThrow(/mockups that don't exist/);
+    expect(readFileSync(join(root, "asks/ASK-1/web/design/design.md"), "utf8")).toMatch(/^approved: false$/m);
+    expect(store.loadAsk("ASK-1").clients.web!.stage).toBe("design");
   });
 });
 
