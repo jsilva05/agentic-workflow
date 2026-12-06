@@ -13,7 +13,7 @@ mockups: []
 - **Typing above 20:** the field turns red and the error under it reads "The maximum is 20"; the count doesn't change.
 
 ## States
-- Default (0–9), at maximum (10), field error, saving, save failed ("Couldn't save. Try again." under Save).
+- Default (0–19), at maximum (20), field error, saving, save failed ("Couldn't save. Try again." under Save).
 
 ## Accessibility
 - The notice is announced politely when it appears. The disabled + button keeps its label "Increase".
