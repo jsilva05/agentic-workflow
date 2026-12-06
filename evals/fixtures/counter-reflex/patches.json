@@ -9,23 +9,24 @@
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "const state = (count: number",
-        "to": "const MAX = 10;\n\nconst state = (count: number"
+        "from": "const initial = (count: number)",
+        "to": "const MAX = 10;\n\nconst initial = (count: number)"
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "  canDecrement: count > 0,\n",
-        "to": "  canDecrement: count > 0,\n  canIncrement: count < MAX,\n  notice: count >= MAX ? \"Maximum reached\" : null,\n"
+        "from": "canDecrement: count > 0,",
+        "to": "canDecrement: count > 0, canIncrement: count < MAX, notice: count >= MAX ? \"Maximum reached\" : null,",
+        "all": true
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "case \"Increment\": return [state(s.count + 1), []];",
-        "to": "case \"Increment\": return s.canIncrement ? [state(s.count + 1), []] : [s, []];"
+        "from": "case \"Increment\": return [counted(s, s.count + 1), []];",
+        "to": "case \"Increment\": return s.canIncrement ? [counted(s, s.count + 1), []] : [s, []];"
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "[{ ...s, error: \"Count can't be negative\" }, []] : [state(a.count), []];",
-        "to": "[{ ...s, error: \"Count can't be negative\" }, []] : a.count > MAX ? [{ ...s, error: \"The maximum is 10\" }, []] : [state(a.count), []];"
+        "from": "[{ ...s, error: \"Count can't be negative\" }, []] : [counted(s, a.count), []];",
+        "to": "[{ ...s, error: \"Count can't be negative\" }, []] : a.count > MAX ? [{ ...s, error: \"The maximum is 10\" }, []] : [counted(s, a.count), []];"
       }
     ]
   },
@@ -47,7 +48,8 @@
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
         "from": "\"Maximum reached\"",
-        "to": "\"Max reached\""
+        "to": "\"Max reached\"",
+        "all": true
       }
     ]
   },
@@ -68,8 +70,8 @@
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "s.canIncrement ? [state(s.count + 1), []] : [s, []]",
-        "to": "[state(s.count + 1), []]"
+        "from": "s.canIncrement ? [counted(s, s.count + 1), []] : [s, []]",
+        "to": "[counted(s, s.count + 1), []]"
       }
     ]
   },
@@ -90,8 +92,8 @@
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "case \"Decrement\": return s.canDecrement ? [state(s.count - 1), []] : [s, []];",
-        "to": "case \"Decrement\": return s.canDecrement ? [state(s.count - 1, { notice: s.notice }), []] : [s, []];"
+        "from": "case \"Decrement\": return s.canDecrement ? [counted(s, s.count - 1), []] : [s, []];",
+        "to": "case \"Decrement\": return s.canDecrement ? [{ ...counted(s, s.count - 1), notice: s.notice }, []] : [s, []];"
       }
     ]
   },
@@ -101,8 +103,9 @@
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "  canIncrement: count < MAX,\n",
-        "to": "  canIncrement: true,\n"
+        "from": "canIncrement: count < MAX,",
+        "to": "canIncrement: true,",
+        "all": true
       }
     ]
   },
@@ -111,8 +114,8 @@
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "s.canDecrement ? [state(s.count - 1), []] : [s, []]",
-        "to": "[state(s.count - 1), []]"
+        "from": "s.canDecrement ? [counted(s, s.count - 1), []] : [s, []]",
+        "to": "[counted(s, s.count - 1), []]"
       }
     ]
   },
@@ -152,7 +155,7 @@
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
         "from": "case \"saveFailed\": return [{ ...s, saving: false, error: \"Couldn't save. Try again.\" }, []];",
-        "to": "case \"saveFailed\": return [{ ...state(0), error: \"Couldn't save. Try again.\" }, []];"
+        "to": "case \"saveFailed\": return [{ ...initial(0), error: \"Couldn't save. Try again.\" }, []];"
       }
     ]
   },
@@ -161,8 +164,9 @@
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "  canDecrement: count > 0,\n",
-        "to": "  canDecrement: true,\n"
+        "from": "canDecrement: count > 0,",
+        "to": "canDecrement: true,",
+        "all": true
       }
     ]
   },
@@ -176,7 +180,7 @@
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "          case \"SetCount\": return a.count < 0 ? [{ ...s, error: \"Count can't be negative\" }, []] : [state(a.count), []];\n",
+        "from": "          case \"SetCount\": return a.count < 0 ? [{ ...s, error: \"Count can't be negative\" }, []] : [counted(s, a.count), []];\n",
         "to": ""
       },
       {
@@ -215,17 +219,17 @@
   },
   "cap-saving-resets": {
     "extends": "cap-weak-tests",
-    "description": "Increment at 10 and a refused SetCount rebuild the state, wiping saving (and error).",
+    "description": "Increment at 10 and a refused SetCount rebuild the state from scratch (initial), wiping saving (and error).",
     "edits": [
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "s.canIncrement ? [state(s.count + 1), []] : [s, []]",
-        "to": "s.canIncrement ? [state(s.count + 1), []] : [state(s.count), []]"
+        "from": "s.canIncrement ? [counted(s, s.count + 1), []] : [s, []]",
+        "to": "s.canIncrement ? [counted(s, s.count + 1), []] : [initial(s.count), []]"
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
         "from": "[{ ...s, error: \"The maximum is 10\" }, []]",
-        "to": "[state(s.count, { error: \"The maximum is 10\" }), []]"
+        "to": "[{ ...initial(s.count), error: \"The maximum is 10\" }, []]"
       }
     ]
   },
@@ -272,18 +276,19 @@
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "  canDecrement: count > 0,\n",
-        "to": "  canDecrement: count > 0,\n  canIncrement: count < 10,\n  notice: count >= 10 ? \"Maximum reached\" : null,\n"
+        "from": "canDecrement: count > 0,",
+        "to": "canDecrement: count > 0, canIncrement: count < 10, notice: count >= 10 ? \"Maximum reached\" : null,",
+        "all": true
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "case \"Increment\": return [state(s.count + 1), []];",
-        "to": "case \"Increment\": {\n            let r: [CounterState, Effect<Wrapped<CounterAction, CounterMessage>>[]];\n            if (s.canIncrement === true) {\n              r = [state(s.count + 1), []];\n            } else {\n              r = [s, []];\n            }\n            return r;\n          }"
+        "from": "case \"Increment\": return [counted(s, s.count + 1), []];",
+        "to": "case \"Increment\": {\n            let r: [CounterState, Effect<Wrapped<CounterAction, CounterMessage>>[]];\n            if (s.canIncrement === true) {\n              r = [counted(s, s.count + 1), []];\n            } else {\n              r = [s, []];\n            }\n            return r;\n          }"
       },
       {
         "file": "web/core/src/screens/counter/CounterViewModel.ts",
-        "from": "case \"SetCount\": return a.count < 0 ? [{ ...s, error: \"Count can't be negative\" }, []] : [state(a.count), []];",
-        "to": "case \"SetCount\": {\n            const c = a.count;\n            if (c < 0) {\n              return [{ ...s, error: \"Count can't be negative\" }, []];\n            }\n            if (c > 10) {\n              return [{ ...s, error: \"The maximum is \" + 10 }, []];\n            }\n            return [state(c), []];\n          }"
+        "from": "case \"SetCount\": return a.count < 0 ? [{ ...s, error: \"Count can't be negative\" }, []] : [counted(s, a.count), []];",
+        "to": "case \"SetCount\": {\n            const c = a.count;\n            if (c < 0) {\n              return [{ ...s, error: \"Count can't be negative\" }, []];\n            }\n            if (c > 10) {\n              return [{ ...s, error: \"The maximum is \" + 10 }, []];\n            }\n            return [counted(s, c), []];\n          }"
       }
     ],
     "files": {

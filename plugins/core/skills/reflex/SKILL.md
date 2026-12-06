@@ -40,6 +40,8 @@ contract/   one JSON file per screen: name, state, actions (the shared contract)
 | `update(state, message)` | The reducer: the **only** place state changes. Returns the new state and any effects (service calls) to run. |
 | Services | Protocols for network, storage, clock... passed into the constructor, so the CLI can pass fixtures. |
 
+Each case of `update` changes only the fields it's about and keeps the rest from the old state. Rebuilding the whole state from scratch quietly resets things that belong to something else: counting while a save is in flight must not make the screen say it stopped saving. The templates derive a new count with a helper (`counted`) that leaves `saving` alone.
+
 The view's entire contract is: **read `state`, call `send(action)`.** It never calls another method on the ViewModel and never writes state. Validation, enabled/disabled rules, error text: all decided in `update`, all visible in `State`.
 
 ## The introspection node

@@ -150,6 +150,9 @@ data class CounterState(val count: Int, val canDecrement: Boolean, val saving: B
     companion object {
         fun at(count: Int) = CounterState(count, canDecrement = count > 0, saving = false, error = null)
     }
+
+    /** A new count and what derives from it. Only that: a save in flight keeps `saving` until it answers. */
+    fun counted(count: Int) = copy(count = count, canDecrement = count > 0, error = null)
 }
 
 sealed interface CounterAction {
@@ -170,10 +173,10 @@ class CounterViewModel(private val store: CounterStore, scope: CoroutineScope, i
     override fun update(state: CounterState, message: Wrapped<CounterAction, CounterMessage>): Pair<CounterState, List<Effect<CounterAction, CounterMessage>>> =
         when (message) {
             is Wrapped.ViewAction -> when (val a = message.action) {
-                CounterAction.Increment -> CounterState.at(state.count + 1) to emptyList()
-                CounterAction.Decrement -> (if (state.canDecrement) CounterState.at(state.count - 1) else state) to emptyList()
+                CounterAction.Increment -> state.counted(state.count + 1) to emptyList()
+                CounterAction.Decrement -> (if (state.canDecrement) state.counted(state.count - 1) else state) to emptyList()
                 is CounterAction.SetCount ->
-                    (if (a.count < 0) state.copy(error = "Count can't be negative") else CounterState.at(a.count)) to emptyList()
+                    (if (a.count < 0) state.copy(error = "Count can't be negative") else state.counted(a.count)) to emptyList()
                 CounterAction.Save -> {
                     val count = state.count
                     state.copy(saving = true, error = null) to listOf<Effect<CounterAction, CounterMessage>> { send ->

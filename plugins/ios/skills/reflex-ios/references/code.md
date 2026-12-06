@@ -169,6 +169,11 @@ public struct CounterState: Equatable {
     static func at(_ count: Int) -> CounterState {
         CounterState(count: count, canDecrement: count > 0, saving: false, error: nil)
     }
+
+    /// A new count and what derives from it. Only that: a save in flight keeps `saving` until it answers.
+    func counted(_ count: Int) -> CounterState {
+        CounterState(count: count, canDecrement: count > 0, saving: saving, error: nil)
+    }
 }
 
 public enum CounterAction {
@@ -189,11 +194,11 @@ public final class CounterViewModel: ViewModel<CounterState, CounterAction, Coun
 
     override public func update(_ s: CounterState, _ message: Wrapped<CounterAction, CounterMessage>) -> (CounterState, [Effect<CounterAction, CounterMessage>]) {
         switch message {
-        case .viewAction(.increment): return (.at(s.count + 1), [])
-        case .viewAction(.decrement): return s.canDecrement ? (.at(s.count - 1), []) : (s, [])
+        case .viewAction(.increment): return (s.counted(s.count + 1), [])
+        case .viewAction(.decrement): return s.canDecrement ? (s.counted(s.count - 1), []) : (s, [])
         case .viewAction(.setCount(let n)):
             if n < 0 { var e = s; e.error = "Count can't be negative"; return (e, []) }
-            return (.at(n), [])
+            return (s.counted(n), [])
         case .viewAction(.save):
             var next = s
             next.saving = true

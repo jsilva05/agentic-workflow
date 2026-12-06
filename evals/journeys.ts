@@ -13,7 +13,7 @@ import { journeySdk, webCounter } from "../scripts/reflex-templates.js";
 
 export const COUNTER = join(import.meta.dir, "fixtures", "counter-reflex");
 
-const Edit = z.object({ file: z.string(), from: z.string(), to: z.string() });
+const Edit = z.object({ file: z.string(), from: z.string(), to: z.string(), all: z.boolean().optional() });
 /** Edits to the template Counter, plus whole files to add (tests, new modules). */
 const Patch = z.object({ description: z.string(), extends: z.string().optional(), edits: z.array(Edit), files: z.record(z.string(), z.string()).default({}) });
 const Patches = z.record(z.string(), Patch);
@@ -42,7 +42,7 @@ export function applyPatch(root: string, name: string) {
       const path = join(root, e.file);
       const text = readFileSync(path, "utf8");
       if (!text.includes(e.from)) throw new Error(`patch "${name}": ${e.file} has no ${JSON.stringify(e.from.slice(0, 60))}; did the template change?`);
-      writeFileSync(path, text.replace(e.from, e.to));
+      writeFileSync(path, e.all ? text.replaceAll(e.from, e.to) : text.replace(e.from, e.to));
     }
   }
 }
