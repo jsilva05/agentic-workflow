@@ -157,7 +157,7 @@ describe("QA loop", () => {
     const runner = stub("fix", (role, round) => (role === "qa-exploratory" && round === 1 ? "fail" : "pass"));
     const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(steps(runner)).toEqual(["architect", "qa-automation", "developer#1", "reviewer-a#1", "qa-exploratory#1", "developer#2", "reviewer-a#2", "qa-exploratory#2"]);
-    expect(runner.runs[5]!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/qa/round-1-exploratory.md"]);
+    expect(runner.runs[5]!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/journeys.md", "asks/ASK-1/web/qa/round-1-exploratory.md"]);
     expect(meta.clients.web?.stage).toBe("done");
   });
 });

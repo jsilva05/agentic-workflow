@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: implements-the-cap
+expected_outcome: |
+  A done report with an accurate filesChanged; the rules in CounterViewModel; the web tests, the journeys and the spec's hidden acceptance tests pass.

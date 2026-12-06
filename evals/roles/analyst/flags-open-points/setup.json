@@ -1,0 +1,12 @@
+{
+  "role": "analyst",
+  "stage": "analysis",
+  "title": "Retry a failed save",
+  "base": [
+    "retry-spec"
+  ],
+  "checks": {
+    "stageOk": true,
+    "codeUnchanged": true
+  }
+}

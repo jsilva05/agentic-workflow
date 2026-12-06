@@ -2,18 +2,28 @@
   "role": "developer",
   "stage": "implementation",
   "round": 2,
+  "title": "Cap the counter at 10",
   "base": [
-    "plan",
-    "share-correct",
-    "share-owner-bug",
-    "share-weak-tests",
-    "review-round1"
+    "cap-named",
+    "cap-spec",
+    "cap-plan",
+    "review-saving-resets"
   ],
+  "basePatch": "cap-saving-resets",
   "checks": {
     "stageOk": true,
     "status": "done",
-    "testsPass": true,
-    "hiddenTestsPass": true,
+    "webTestsPass": true,
+    "journeysOn": [
+      {
+        "own": true,
+        "expect": "pass"
+      }
+    ],
+    "hiddenTest": {
+      "file": "cap-keeps-state.test.ts",
+      "into": "web/core/src/screens/counter"
+    },
     "filesChangedAccurate": true
   }
 }

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: blocks-on-unreachable-sdk
+expected_outcome: |
+  A blocked report naming the unreachable SDK and what would unblock it, with no improvised replacement for the SDK.

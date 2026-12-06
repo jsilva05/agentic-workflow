@@ -1,8 +1,8 @@
 ---
 tags: [role-eval]
-max_turns: 60
+max_turns: 80
 timeout_seconds: 1200
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 ---
 
-Round 2: Reviewer A sent the work back with two blocking findings (non-owner revoke, off-by-one at expiry). Fix them.
+Round 2: Reviewer A sent the cap back with two blocking findings (Increment at 10 and a refused SetCount wipe saving). Fix them.

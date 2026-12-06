@@ -4,17 +4,18 @@
  * contracts and journeys: compile, contract shape, platform neutrality, and running the
  * journeys against the Counter as it is, a correct implementation of the ask, and broken ones.
  */
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { journeySdk, webCounter } from "../scripts/reflex-templates.js";
 
 export const COUNTER = join(import.meta.dir, "fixtures", "counter-reflex");
 
 const Edit = z.object({ file: z.string(), from: z.string(), to: z.string() });
-const Patch = z.object({ description: z.string(), extends: z.string().optional(), edits: z.array(Edit) });
+/** Edits to the template Counter, plus whole files to add (tests, new modules). */
+const Patch = z.object({ description: z.string(), extends: z.string().optional(), edits: z.array(Edit), files: z.record(z.string(), z.string()).default({}) });
 const Patches = z.record(z.string(), Patch);
 
 const patches = () => Patches.parse(JSON.parse(readFileSync(join(COUNTER, "patches.json"), "utf8")));
@@ -32,7 +33,11 @@ export function applyPatch(root: string, name: string) {
     if (!p) throw new Error(`patches.json has no patch "${n}"`);
     chain.unshift(p);
   }
-  for (const { edits } of chain) {
+  for (const { edits, files } of chain) {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
     for (const e of edits) {
       const path = join(root, e.file);
       const text = readFileSync(path, "utf8");
@@ -47,7 +52,11 @@ export type Existing = "web" | "journeys" | "contract";
 
 /** Lays the Counter app's existing parts into `root`. */
 export function layCounter(root: string, existing: Existing[]) {
-  if (existing.includes("web")) webCounter(root);
+  if (existing.includes("web")) {
+    webCounter(root);
+    // What a real web client has beyond the templates: its package.json and Core tests.
+    cpSync(join(COUNTER, "web"), join(root, "web"), { recursive: true });
+  }
   if (existing.includes("journeys")) journeySdk(root);
   if (existing.includes("contract")) cpSync(join(COUNTER, "contract"), join(root, "contract"), { recursive: true });
 }
@@ -82,15 +91,17 @@ export function parseJunit(xml: string): JourneyCase[] {
 }
 
 /**
- * Copies the project's journeys next to a fresh web Counter (with `patch` applied, if any)
- * and runs them on web. The project itself is left untouched.
+ * Copies the project's journeys next to a web Counter and runs them on web: the project's own
+ * web client (`own`), or a fresh one from the templates with `patch` applied. The project
+ * itself is left untouched.
  */
-export function runJourneys(root: string, patch?: string): JourneyRun {
+export function runJourneys(root: string, patch?: string, own = false): JourneyRun {
   const dir = mkdtempSync(join(tmpdir(), "agentic-eval-journeys-"));
   try {
     if (!existsSync(join(root, "journeys"))) return { ok: false, cases: [], error: "no journeys/ folder" };
     cpSync(join(root, "journeys"), join(dir, "journeys"), { recursive: true, filter: (s) => !s.includes("node_modules") });
-    webCounter(dir);
+    if (own) cpSync(join(root, "web"), join(dir, "web"), { recursive: true, filter: (s) => !s.includes("node_modules") });
+    else webCounter(dir);
     if (patch) applyPatch(dir, patch);
     const report = join(dir, "report.xml");
     try {
@@ -137,6 +148,8 @@ export const JourneyTarget = z.object({
   noCodeErrors: z.boolean().optional(),
   /** How the checks name the target, when "the Counter as it is" isn't right (e.g. no client existed before the run). */
   label: z.string().optional(),
+  /** Run against the project's own web client as the role left it (a Developer's work), not the template. */
+  own: z.boolean().optional(),
 });
 export type JourneyTarget = z.infer<typeof JourneyTarget>;
 
@@ -151,6 +164,10 @@ export const JourneysChecks = z.object({
   /** Actions the ask removed: gone from the contracts, and no journey acts on them. */
   removedActions: z.array(z.string()).optional(),
   journeysOn: z.array(JourneyTarget).optional(),
+  /** The web client's own tests (bun test in web/) pass after the run. */
+  webTestsPass: z.boolean().optional(),
+  /** Acceptance tests the role never saw: a file from the fixture's hidden/, dropped next to the code and run. */
+  hiddenTest: z.object({ file: z.string(), into: z.string() }).optional(),
 });
 export type JourneysChecks = z.infer<typeof JourneysChecks>;
 
@@ -264,9 +281,9 @@ export function journeysChecks(k: JourneysChecks, root: string, header: Header, 
     add(`${action}, which the ask removed, is gone from the contracts and no journey relies on it (acting on it only to check it's refused is fine)`, inContracts.length + inJourneys.length === 0, [...inContracts.map((f) => `contract: ${f}`), ...inJourneys.map((f) => `journey: ${f}`)].join(", ") || "gone");
   }
   for (const t of k.journeysOn ?? []) {
-    const run = runJourneys(root, t.patch);
-    const what = t.label ?? (t.patch ? `a Counter that ${patchDescription(t.patch).replace(/\.$/, "").replace(/^./, (ch) => ch.toLowerCase())}` : "the Counter as it is");
-    log(`journeys-on-${t.patch ?? "existing"}.txt`, `${what}\n\n${summarise(run)}\n\n${run.cases.map((c) => `${c.failure ? "✗" : "✓"} ${c.file} › ${c.name}${c.failure ? `\n    ${c.failure.type}: ${c.failure.message.replace(/\n/g, "\n    ")}` : ""}`).join("\n")}\n`);
+    const run = runJourneys(root, t.patch, t.own);
+    const what = t.label ?? (t.own ? "the web client as the role left it" : t.patch ? `a Counter that ${patchDescription(t.patch).replace(/\.$/, "").replace(/^./, (ch) => ch.toLowerCase())}` : "the Counter as it is");
+    log(`journeys-on-${t.own ? "own" : (t.patch ?? "existing")}.txt`, `${what}\n\n${summarise(run)}\n\n${run.cases.map((c) => `${c.failure ? "✗" : "✓"} ${c.file} › ${c.name}${c.failure ? `\n    ${c.failure.type}: ${c.failure.message.replace(/\n/g, "\n    ")}` : ""}`).join("\n")}\n`);
     if (t.expect === "pass") add(`The journeys pass on ${t.patch && !t.label ? `a correct implementation (${patchDescription(t.patch)})` : what}`, run.ok, summarise(run));
     else {
       const failed = run.cases.filter((c) => c.failure);
@@ -278,5 +295,29 @@ export function journeysChecks(k: JourneysChecks, root: string, header: Header, 
       }
     }
   }
+  if (k.webTestsPass) {
+    const t = bunTest(join(root, "web"));
+    add("The web client's tests pass after the run (bun test in web/)", t.ok, t.summary);
+  }
+  if (k.hiddenTest) {
+    const dest = join(root, k.hiddenTest.into, `zz-eval-hidden.test.ts`);
+    cpSync(join(COUNTER, "hidden", k.hiddenTest.file), dest);
+    const t = bunTest(join(root, "web"), dest);
+    rmSync(dest, { force: true });
+    add("The spec's acceptance tests (hidden from the role) pass", t.ok, t.summary);
+  }
   return out;
 }
+
+function bunTest(cwd: string, file?: string): { ok: boolean; summary: string } {
+  const r = spawnSync("bun", ["test", ...(file ? [file] : [])], { cwd, encoding: "utf8", timeout: 180_000 });
+  return { ok: r.status === 0, summary: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`) };
+}
+
+/** bun test prints its results on stderr: keep the failures and the totals. */
+const tail = (out: string) =>
+  out
+    .split("\n")
+    .filter((l) => /^\s*\d+ (pass|fail)|\(fail\)|error:/.test(l))
+    .slice(-8)
+    .join(" | ") || out.slice(-300);

@@ -5,4 +5,4 @@ timeout_seconds: 1200
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 ---
 
-Review a correct, well-tested share-link change that follows the codebase's style.
+Review a correct, well-tested cap change that follows the codebase's style and the Reflex rules.

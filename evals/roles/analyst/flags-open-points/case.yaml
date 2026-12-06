@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: flags-open-points
+expected_outcome: |
+  A valid plan that raises, as open points under Risks, how long the app waits and what happens if the count changes before the retry, instead of silently deciding them.

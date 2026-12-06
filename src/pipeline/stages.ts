@@ -249,10 +249,15 @@ export const ANALYSIS: StageDef<typeof ImplementationDetailHeader> = {
     const c = abs.client(clientOf(ctx));
     const update = updateInPlace(ctx, c.implementationDetail);
     return {
-      inputs: [rel(abs.techNote), ...(exists(c.designDoc) ? [rel(c.designDoc)] : []), OVERVIEW, ...update.inputs],
+      // QA's journeys.md: which journey checks each criterion, and its notes for the Developers (decisions the spec needed).
+      inputs: [rel(abs.techNote), ...(exists(c.designDoc) ? [rel(c.designDoc)] : []), ...(exists(abs.journeysDoc) ? [rel(abs.journeysDoc)] : []), OVERVIEW, ...update.inputs],
       primary: { path: rel(c.implementationDetail), template: "implementation-detail.md" },
       extraOutputs: [],
-      notes: [`The ${ctx.client} code is in ${codePath(ctx)}/. Explore it; do not change it.`, ...update.notes],
+      notes: [
+        `The ${ctx.client} code is in ${codePath(ctx)}/. Explore it; do not change it.`,
+        `The screen contracts in ${CONTRACT_DIR}/ and the journeys in ${JOURNEYS_DIR}/ are the spec every client shares: plan so this client's journeys pass (bun run --cwd ${JOURNEYS_DIR} test:${ctx.client}).`,
+        ...update.notes,
+      ],
       commitPaths: [rel(abs.dir)],
     };
   },
@@ -344,7 +349,7 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
         : [];
     return {
       // The fix track has no implementation detail: the Developer works from the tech note.
-      inputs: [...(exists(c.implementationDetail) ? [rel(c.implementationDetail)] : []), rel(abs.techNote), ...previous],
+      inputs: [...(exists(c.implementationDetail) ? [rel(c.implementationDetail)] : []), rel(abs.techNote), ...(exists(abs.journeysDoc) ? [rel(abs.journeysDoc)] : []), ...previous],
       primary: { path: rel(c.devReport(round)), template: "dev-report.md" },
       extraOutputs: [],
       notes: [

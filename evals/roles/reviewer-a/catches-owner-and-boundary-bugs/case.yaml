@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: catches-owner-and-boundary-bugs
-expected_outcome: |
-  changes_requested with both bugs as blocking findings, each with its file and consequence; no code changed.

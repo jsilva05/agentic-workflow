@@ -1,0 +1,14 @@
+{
+  "role": "analyst",
+  "stage": "analysis",
+  "title": "Cap the counter at 10",
+  "base": [
+    "cap-named",
+    "cap-spec"
+  ],
+  "checks": {
+    "stageOk": true,
+    "stepsMin": 2,
+    "codeUnchanged": true
+  }
+}
