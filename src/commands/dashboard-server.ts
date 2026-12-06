@@ -69,7 +69,10 @@ function route(store: ProjectStore, pagePath: string, req: IncomingMessage, res:
 }
 
 /** Relative links in a mockup post the target's path to the dashboard instead of navigating the frame. */
-const LINK_BRIDGE = `<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||/^([a-z][a-z0-9+.-]*:|#|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({mockupLink:new URL(h,location.href).pathname},"*");},true);</script>`;
+const LINK_BRIDGE =
+  `<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||/^([a-z][a-z0-9+.-]*:|#|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({mockupLink:new URL(h,location.href).pathname},"*");},true);` +
+  // Left and right arrows page through the mockups, even after a click inside one (unless the user is typing).
+  `document.addEventListener("keydown",function(e){if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;parent.postMessage({mockupKey:e.key},"*");});</script>`;
 
 export function embedLinks(html: string): string {
   return /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${LINK_BRIDGE}</body>`) : html + LINK_BRIDGE;

@@ -114,6 +114,19 @@
   pre.diff { font-family: var(--mono); font-size: 12px; margin: 16px 0; } pre.diff span { display: block; padding: 0 6px; }
   pre.diff .add { background: var(--diff-add); } pre.diff .del { background: var(--diff-del); } pre.diff .hunk { color: var(--text-muted); }
   pre.plain { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; margin: 16px 0; }
+  .designs .dbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .designs .pill { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 3px 12px; cursor: pointer; color: var(--text-secondary); }
+  .designs .pill.sel { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .designs .nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .designs .nav button, .designs .nav a { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: inherit; text-decoration: none; font-size: 13px; }
+  .designs .nav button:disabled { opacity: .4; cursor: default; }
+  .designs .where { font-weight: 600; } .designs .where span { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .designs .dstage { height: calc(100vh - 300px); min-height: 460px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+  .designs .dstage iframe { border: 0; width: 100%; height: 100%; display: block; }
+  .designs .dstrip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .designs .dstrip button { border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 12px; color: var(--text-secondary); }
+  .designs .dstrip button.sel { border-color: var(--accent); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--accent); }
+  .designs .hint { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
   @media (max-width: 800px) { .app { grid-template-columns: 1fr; } aside { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -134,7 +147,7 @@ const TRACKS = {
   change: ["journeys", "analysis", "implementation", "gate", "review", "qa", "parity", "done"],
   fix: ["journeys", "implementation", "gate", "review", "qa", "parity", "done"],
 };
-const state = { project: null, ask: null, askJson: "", projectJson: "", tab: "timeline", file: null };
+const state = { project: null, ask: null, askJson: "", projectJson: "", tab: "timeline", file: null, design: null };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const money = (n) => (n >= 10 ? `$${n.toFixed(1)}` : `$${n.toFixed(2)}`);
@@ -202,7 +215,7 @@ function renderAsk() {
       .map((st, i) => `<span class="step${i < now ? " past" : ""}${i === now ? ` now${c.blocked ? " blocked" : ""}` : ""}">${i < now ? "✓ " : ""}${esc(st)}${i === now && c.blocked ? " · blocked" : ""}</span>`)
       .join("")}</div></div>`;
   }).join("");
-  document.getElementById("main").innerHTML = `
+  const head = `
     <div class="head"><h2>${esc(s.id)} · ${esc(s.title)}</h2>
       <div class="sub">${statusChip(s.status)}<span class="chip">${esc(s.track ?? "no track")} track</span><span class="chip">iteration ${s.iteration}</span><span>updated ${day(s.updatedAt)} ${time(s.updatedAt)}</span></div></div>
     <div class="clients">${clients}</div>
@@ -213,8 +226,15 @@ function renderAsk() {
       <div class="tile"><div class="k">Review and QA rounds</div><div class="v">${a.rounds.length}</div></div>
       <div class="tile" title="${first ? `First to last event: ${dur(Date.parse(last) - Date.parse(first))}` : ""}"><div class="k">Time in role runs</div><div class="v">${dur(runs.reduce((t, r) => t + (r.durationMs ?? 0), 0)) || "–"}</div></div>
     </div>
-    <div class="tabs">${["timeline", "rounds", "usage", "files"].map((t) => `<button data-tab="${t}" class="${state.tab === t ? "sel" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>
-    <div id="tab"></div>`;
+    <div class="tabs">${["timeline", "designs", "rounds", "usage", "files"].map((t) => `<button data-tab="${t}" class="${state.tab === t ? "sel" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div>`;
+  // The tab area survives polls: re-rendering it would reload the mockup someone is looking at.
+  const main = document.getElementById("main");
+  if (main.dataset.ask !== s.id || !document.getElementById("tab")) {
+    main.dataset.ask = s.id;
+    main.innerHTML = `<div id="ask-head"></div><div id="tab"></div>`;
+    state.design = null;
+  }
+  document.getElementById("ask-head").innerHTML = head;
   renderTab();
   renderNav();
 }
@@ -222,7 +242,65 @@ function renderAsk() {
 function renderTab() {
   const el = document.getElementById("tab");
   if (!el) return;
+  if (state.tab === "designs") return renderDesigns(el);
   el.innerHTML = { timeline, rounds, usage, files }[state.tab]();
+}
+
+/** Each client's mockups, in the order its Designer listed them, then any others in its design folder. */
+function designSets() {
+  const a = state.ask;
+  const listed = new Map();
+  for (const r of a.runs) if (r.stage === "design" && r.client && r.deliverables?.length) listed.set(r.client, r.deliverables); // the latest design run wins
+  const clients = [...new Set([...listed.keys(), ...a.files.map((f) => /^([^/]+)\/design\//.exec(f)?.[1]).filter(Boolean)])];
+  return clients
+    .map((client) => {
+      const isMockup = (f) => f.startsWith(`${client}/design/`) && f.endsWith(".html");
+      const first = (listed.get(client) ?? []).filter((f) => isMockup(f) && a.files.includes(f));
+      const rest = a.files.filter((f) => isMockup(f) && !first.includes(f)).sort();
+      const doc = `${client}/design/design.md`;
+      return { client, mockups: [...first, ...rest], doc: a.files.includes(doc) ? doc : null };
+    })
+    .filter((s) => s.mockups.length);
+}
+
+const mockupName = (f) => f.split("/").pop().replace(/\.html$/, "").replace(/[-_]+/g, " ");
+const rawUrl = (path) => `/api/asks/${encodeURIComponent(state.ask.summary.id)}/raw/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+function renderDesigns(el) {
+  const sets = designSets();
+  if (!sets.length) { el.innerHTML = `<p class="empty">No designs yet. They appear here as each client's Designer writes its mockups.</p>`; return; }
+  let d = state.design;
+  if (!d || !sets.some((s) => s.client === d.client)) d = state.design = { client: sets[0].client, file: null };
+  const set = sets.find((s) => s.client === d.client);
+  if (!set.mockups.includes(d.file)) d.file = set.mockups[0];
+  const i = set.mockups.indexOf(d.file);
+  let view = el.querySelector(".designs");
+  if (!view) {
+    el.innerHTML = `<div class="designs"><div class="dbar"></div><div class="dstage"></div><div class="dstrip"></div><div class="hint">← and → move between mockups, also after clicking inside one.</div></div>`;
+    view = el.querySelector(".designs");
+  }
+  view.querySelector(".dbar").innerHTML = `${sets.map((s) => `<button class="pill${s.client === d.client ? " sel" : ""}" data-design-client="${esc(s.client)}">${esc(s.client)}</button>`).join("")}
+    <span class="where">${esc(mockupName(d.file))} <span>${i + 1} / ${set.mockups.length}</span></span>
+    <span class="nav"><button data-design-step="-1" ${i === 0 ? "disabled" : ""} title="Previous (←)">←</button><button data-design-step="1" ${i === set.mockups.length - 1 ? "disabled" : ""} title="Next (→)">→</button>
+      ${set.doc ? `<button data-file="${esc(set.doc)}">design.md</button>` : ""}<a href="${rawUrl(d.file)}" target="_blank" rel="noreferrer">Open</a></span>`;
+  view.querySelector(".dstrip").innerHTML = set.mockups.map((f) => `<button class="${f === d.file ? "sel" : ""}" data-design-file="${esc(f)}">${esc(mockupName(f))}</button>`).join("");
+  // Only a different mockup reloads the frame. A new frame each time rather than a new src on the
+  // same one: changing src adds a history entry per mockup, so Back would page through them.
+  const stage = view.querySelector(".dstage");
+  const src = `${rawUrl(d.file)}?embed`;
+  if (stage.dataset.src !== src) {
+    stage.dataset.src = src;
+    stage.innerHTML = `<iframe title="${esc(mockupName(d.file))}" src="${src}"></iframe>`;
+  }
+}
+
+function stepDesign(by) {
+  const set = designSets().find((s) => s.client === state.design?.client);
+  if (!set) return;
+  const i = set.mockups.indexOf(state.design.file) + by;
+  if (i < 0 || i >= set.mockups.length) return;
+  state.design.file = set.mockups[i];
+  renderTab();
 }
 
 const fileBtns = (paths) => paths.length ? `<div class="files">${paths.map((p) => `<button class="file-btn" data-file="${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "";
@@ -338,16 +416,42 @@ async function openFile(path) {
 }
 
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-tab],[data-file],[data-close]");
+  const t = ev.target.closest("[data-tab],[data-file],[data-close],[data-design-client],[data-design-step],[data-design-file]");
   if (!t) return;
   ev.preventDefault();
-  if (t.dataset.tab) { state.tab = t.dataset.tab; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("sel", b.dataset.tab === state.tab)); renderTab(); }
+  if (t.dataset.designClient) { state.design = { client: t.dataset.designClient, file: null }; renderTab(); }
+  else if (t.dataset.designStep) stepDesign(Number(t.dataset.designStep));
+  else if (t.dataset.designFile) { state.design.file = t.dataset.designFile; renderTab(); }
+  else if (t.dataset.tab) { state.tab = t.dataset.tab; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("sel", b.dataset.tab === state.tab)); renderTab(); }
   else if (t.dataset.file) openFile(t.dataset.file);
   else if ("close" in t.dataset) { document.querySelector(".viewer")?.remove(); state.file = null; }
 });
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelector(".viewer")?.remove(); });
+const designKeys = (key) => {
+  if (state.tab !== "designs" || document.querySelector(".viewer")) return false;
+  if (key === "ArrowLeft") stepDesign(-1);
+  else if (key === "ArrowRight") stepDesign(1);
+  else return false;
+  return true;
+};
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") document.querySelector(".viewer")?.remove();
+  if (ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  if (designKeys(ev.key)) ev.preventDefault();
+});
 // A mockup's own links (e.g. its state switcher) arrive here from the viewer frame; load the target the same way.
 window.addEventListener("message", (ev) => {
+  const stage = document.querySelector(".designs iframe");
+  if (stage && ev.source === stage.contentWindow && state.ask) {
+    if (ev.data?.mockupKey) designKeys(ev.data.mockupKey);
+    const to = ev.data?.mockupLink;
+    const prefix = `/api/asks/${encodeURIComponent(state.ask.summary.id)}/raw/`;
+    if (typeof to === "string" && to.startsWith(prefix)) {
+      const path = to.slice(prefix.length).split("/").map(decodeURIComponent).join("/");
+      const set = designSets().find((s) => s.mockups.includes(path));
+      if (set) { state.design = { client: set.client, file: path }; renderTab(); } else openFile(path);
+    }
+    return;
+  }
   const frame = document.querySelector(".viewer iframe");
   const link = ev.data && ev.data.mockupLink;
   if (!frame || ev.source !== frame.contentWindow || typeof link !== "string" || !state.ask) return;
