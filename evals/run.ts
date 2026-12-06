@@ -1,7 +1,9 @@
 /**
  * Role prompt evals. Each case runs one role exactly as the orchestrator does
- * (runStage + ClaudeRunner, a fixture project, the ask at the right stage), then grades
- * the result: objective checks by script, content assertions by a Claude grader.
+ * (runStage + ClaudeRunner, a Reflex Counter project built from the skills' templates, the
+ * ask at the right stage), then grades the result: objective checks by script (journeys
+ * run against Counters, the web tests, hidden acceptance tests), content assertions by a
+ * Claude grader.
  *
  *   bun evals/run.ts --iteration 1 --config old_skill --runs 3 [--only reviewer-a] [--concurrency 3]
  *
@@ -19,36 +21,35 @@ import { z } from "zod";
 import { askPaths, parseDeliverable, type AskMeta, type Stage } from "../src/formats/index.js";
 import { diffSince } from "../src/git.js";
 import { runStage } from "../src/pipeline/engine.js";
-import { JOURNEYS, STAGES, qaDef, reviewDef, type StageDef } from "../src/pipeline/stages.js";
+import { JOURNEYS, STAGES, reviewDef, type StageDef } from "../src/pipeline/stages.js";
 import { ClaudeRunner } from "../src/runner/claude.js";
 import type { RoleRun, RoleRunner, RunResult } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
 import { TOOLKIT_ROOT, loadToolkit } from "../src/toolkit.js";
 import { initProject } from "../src/commands/init.js";
-import { COUNTER, JourneysChecks, journeysChecks, layCounter, type Existing } from "./journeys.js";
+import { COUNTER, JourneysChecks, applyPatch, journeysChecks, layCounter, type Existing } from "./journeys.js";
 
 const EVALS = join(TOOLKIT_ROOT, "evals");
-const FIXTURE = join(EVALS, "fixtures", "lists-web");
 const WORKSPACE = join(TOOLKIT_ROOT, "evals-workspace");
 const GRADER_MODEL = "sonnet";
 
 const Setup = z.object({
   role: z.enum(["analyst", "developer", "reviewer-a", "reviewer-b", "qa-automation"]),
-  stage: z.enum(["analysis", "implementation", "review", "qa", "journeys"]),
-  /** lists-web: the plain TypeScript app (analyst, developer, reviewers). counter-reflex: the Reflex Counter (journeys). */
-  fixture: z.enum(["lists-web", "counter-reflex"]).default("lists-web"),
-  /** counter-reflex: what the app already has before the run. */
-  existing: z.array(z.enum(["web", "journeys", "contract"])).default([]),
-  /** counter-reflex: the ask's title, track and one request per iteration (the last is the current one). */
-  title: z.string().optional(),
-  track: z.enum(["fix", "change", "full"]).optional(),
+  stage: z.enum(["analysis", "implementation", "review", "journeys"]),
+  /** What the Counter app already has before the run: its web client (from the templates), journeys, contract. */
+  existing: z.array(z.enum(["web", "journeys", "contract"])).default(["web", "journeys", "contract"]),
+  /** The ask's title, track and one request per iteration (the last is the current one). */
+  title: z.string(),
+  track: z.enum(["fix", "change", "full"]).default("change"),
   requests: z.array(z.string()).optional(),
-  iteration: z.number().int().min(1).default(1),
+  /** The web client's round (1 for a first round; 2 when the work came back). */
   round: z.number().int().min(0).default(0),
-  /** Variants committed before the run: the code as it was. */
+  /** Variants (fixture folders) laid on top before the run: tech notes, designs, contracts, journeys, plans, reviews. */
   base: z.array(z.string()).default([]),
-  /** Variants committed on top: the change under review or test (reviewers see its diff). */
-  change: z.array(z.string()).default([]),
+  /** A patch applied to the web code before the run and committed: the code as it was. */
+  basePatch: z.string().optional(),
+  /** A patch applied on top and committed separately: the change a reviewer sees as a diff. */
+  changePatch: z.string().optional(),
   checks: z
     .object({
       stageOk: z.boolean().optional(),
@@ -59,9 +60,6 @@ const Setup = z.object({
       blockingMax: z.number().optional(),
       stepsMin: z.number().optional(),
       codeUnchanged: z.boolean().optional(),
-      productionCodeUnchanged: z.boolean().optional(),
-      testsPass: z.boolean().optional(),
-      hiddenTestsPass: z.boolean().optional(),
       filesChangedAccurate: z.boolean().optional(),
     })
     .merge(JourneysChecks)
@@ -100,40 +98,48 @@ function loadCases(only?: string): Case[] {
 const sh = (cwd: string, cmd: string, args: string[]) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const git = (cwd: string, ...args: string[]) => sh(cwd, "git", args).trim();
 
-function overlay(root: string, variants: string[], fixture = FIXTURE) {
-  for (const v of variants) cpSync(join(fixture, "variants", v), root, { recursive: true });
-}
-
 const commit = (root: string, message: string) => {
   git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "add", "-A");
   git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "commit", "-qm", message, "--allow-empty");
 };
 
-/** A Reflex Counter project with three clients, at the journeys stage of ASK-1. */
-function makeCounterProject(c: Case): { root: string; baseSha: string } {
+/** A Reflex Counter project with three clients, with ASK-1 at the case's stage. */
+function makeProject(c: Case): { root: string; baseSha: string } {
   const s = c.setup;
   const root = join(tmpdir(), `agentic-eval-${c.id}-${Math.random().toString(36).slice(2, 8)}`);
   mkdirSync(root, { recursive: true });
   cpSync(join(COUNTER, ".agentic"), join(root, ".agentic"), { recursive: true });
   const clients = { web: "web", ios: "ios", android: "android" };
+  // Set up like a real project, so roles have the skills their prompts name (reflex, code-review, testing-strategy...).
   const { plugins } = initProject(root, { name: "counter", clients, force: true }, loadToolkit());
   for (const p of plugins) sh(root, "claude", ["plugin", "install", p, "--scope", "project"]);
   layCounter(root, s.existing as Existing[]);
-  overlay(root, s.base, COUNTER);
+  for (const v of s.base) cpSync(join(COUNTER, "variants", v), root, { recursive: true });
+  if (s.basePatch) applyPatch(root, s.basePatch);
   git(root, "init", "-q");
   commit(root, "base");
   const baseSha = git(root, "rev-parse", "--short", "HEAD");
-  const requests = s.requests ?? [s.title ?? "Counter"];
+  if (s.changePatch) {
+    applyPatch(root, s.changePatch);
+    if (s.stage === "review") {
+      const p = askPaths(root, "ASK-1").client("web").reviewDiff(s.round);
+      mkdirSync(join(p, ".."), { recursive: true });
+      writeFileSync(p, diffSince(root, baseSha, "web") ?? "");
+    }
+    commit(root, "change");
+  }
+  const requests = s.requests ?? [s.title];
   const meta: AskMeta = {
     id: "ASK-1",
-    title: s.title ?? "Counter",
-    track: s.track ?? "change",
-    clients: Object.fromEntries(Object.keys(clients).map((k) => [k, { stage: "journeys" as Stage, round: 0, blocked: false, baseSha }])),
+    title: s.title,
+    track: s.track,
+    clients: Object.fromEntries(Object.keys(clients).map((k) => [k, { stage: s.stage as Stage, round: s.round, blocked: false, baseSha }])),
     iterations: requests.map((request, i) => ({
       n: i + 1,
       request,
       restartFrom: Object.fromEntries(Object.keys(clients).map((k) => [k, "design" as Stage])),
-      ...(i < requests.length - 1 && { journeysWritten: true }),
+      // Every stage after the journeys runs with this iteration's journeys written.
+      ...((i < requests.length - 1 || s.stage !== "journeys") && { journeysWritten: true }),
       createdAt: `2026-12-0${i + 1}T09:00:00.000Z`,
     })),
     createdAt: "2026-12-01T09:00:00.000Z",
@@ -144,62 +150,9 @@ function makeCounterProject(c: Case): { root: string; baseSha: string } {
   return { root, baseSha };
 }
 
-/** Dependencies are installed once, then cloned into each run (APFS clones are instant). */
-function nodeModules(): string {
-  const cache = join(EVALS, ".cache", "web");
-  if (!existsSync(join(cache, "node_modules"))) {
-    mkdirSync(cache, { recursive: true });
-    cpSync(join(FIXTURE, "web", "package.json"), join(cache, "package.json"));
-    sh(cache, "npm", ["install", "--no-audit", "--no-fund"]);
-  }
-  return join(cache, "node_modules");
-}
-
-function makeProject(c: Case): { root: string; baseSha: string } {
-  const root = join(tmpdir(), `agentic-eval-${c.id}-${Math.random().toString(36).slice(2, 8)}`);
-  cpSync(FIXTURE, root, { recursive: true, filter: (src) => !src.includes(`${join(FIXTURE, "variants")}`) });
-  writeFileSync(join(root, ".gitignore"), "node_modules/\n");
-  // Set up like a real project, so roles have the skills their prompts name (code-review, testing-strategy...).
-  const { plugins } = initProject(root, { name: "lists", clients: { web: "web" }, force: true }, loadToolkit());
-  for (const p of plugins) sh(root, "claude", ["plugin", "install", p, "--scope", "project"]);
-  overlay(root, c.setup.base);
-  sh(root, "cp", ["-cR", nodeModules(), join(root, "web", "node_modules")]);
-  git(root, "init", "-q");
-  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "add", "-A");
-  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "commit", "-qm", "base");
-  const baseSha = git(root, "rev-parse", "--short", "HEAD");
-  if (c.setup.change.length) {
-    overlay(root, c.setup.change);
-    if (c.setup.stage === "review") {
-      const p = askPaths(root, "ASK-1").client("web").reviewDiff(c.setup.round);
-      mkdirSync(join(p, ".."), { recursive: true });
-      writeFileSync(p, diffSince(root, baseSha, "web") ?? "");
-    }
-    git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "add", "-A");
-    git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "commit", "-qm", "change");
-  }
-  const s = c.setup;
-  const iterations: AskMeta["iterations"] = [{ n: 1, request: "Let owners share a list by link", restartFrom: { web: "analysis" }, createdAt: "2026-12-01T09:00:00.000Z" }];
-  if (s.iteration > 1) iterations.push({ n: 2, request: "Links expire after 24 hours, and owners can extend a link once", restartFrom: { web: "analysis" }, createdAt: "2026-12-02T09:00:00.000Z" });
-  const meta: AskMeta = {
-    id: "ASK-1",
-    title: "Share a list by link",
-    track: "change",
-    clients: { web: { stage: s.stage as Stage, round: s.round, blocked: false, baseSha, ...(s.iteration > 1 && s.round > 0 && { firstRound: s.round }) } },
-    iterations,
-    createdAt: "2026-12-01T09:00:00.000Z",
-    updatedAt: "2026-12-01T09:00:00.000Z",
-  };
-  new ProjectStore(root).saveAsk(meta);
-  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "add", "-A");
-  git(root, "-c", "user.email=e@e", "-c", "user.name=eval", "commit", "-qm", "ask state", "--allow-empty");
-  return { root, baseSha };
-}
-
 function stageDef(s: Setup): StageDef {
   if (s.stage === "journeys") return JOURNEYS;
   if (s.stage === "review") return reviewDef(s.role as "reviewer-a" | "reviewer-b");
-  if (s.stage === "qa") return qaDef("automation");
   return STAGES[s.stage]!;
 }
 
@@ -242,16 +195,6 @@ function toolCalls(transcript?: string): { text: string; counts: Record<string, 
   return { text: lines.join("\n") || "(no tool calls)", counts };
 }
 
-function runTests(root: string, file?: string): { ok: boolean; output: string } {
-  try {
-    const out = sh(join(root, "web"), "npx", ["vitest", "run", ...(file ? [file] : [])]);
-    return { ok: true, output: out.slice(-2000) };
-  } catch (e) {
-    const err = e as { stdout?: string; stderr?: string };
-    return { ok: false, output: `${err.stdout ?? ""}${err.stderr ?? ""}`.slice(-3000) };
-  }
-}
-
 interface Expectation {
   text: string;
   passed: boolean;
@@ -277,25 +220,12 @@ function scriptChecks(
   if (k.blockingMax !== undefined) add(`The header counts at most ${k.blockingMax} blocking finding(s)`, header?.blocking !== undefined && Number(header.blocking) <= k.blockingMax, `blocking: ${String(header?.blocking)}`);
   if (k.stepsMin !== undefined) add(`The plan has at least ${k.stepsMin} steps`, Number(header?.steps ?? 0) >= k.stepsMin, `steps: ${String(header?.steps)}`);
   if (k.codeUnchanged) add("The role changed no code", changed.length === 0, changed.join(", ") || "no changes under web/");
-  if (k.productionCodeUnchanged) {
-    const prod = changed.filter((f) => !/\.test\.ts$|\/e2e\//.test(f));
-    add("The role changed no production code (tests only)", prod.length === 0, prod.join(", ") || `only tests changed: ${changed.join(", ") || "none"}`);
-  }
-  if (k.testsPass) {
-    const t = runTests(root);
-    add("The project's whole test suite passes after the run", t.ok, t.output.split("\n").filter((l) => /Tests|FAIL|✓|×/.test(l)).slice(-8).join(" | "));
-  }
-  if (k.hiddenTestsPass) {
-    cpSync(join(FIXTURE, "variants", "share-tests", "web", "src", "share.test.ts"), join(root, "web", "src", "zz-eval-hidden.test.ts"));
-    const t = runTests(root, "src/zz-eval-hidden.test.ts");
-    add("The spec's acceptance tests (hidden from the role) pass", t.ok, t.output.split("\n").filter((l) => /Tests|FAIL|×|Error/.test(l)).slice(-8).join(" | "));
-  }
   if (k.filesChangedAccurate) {
     const listed = new Set(((header?.filesChanged as string[]) ?? []).map(String));
     const missing = changed.filter((f) => !listed.has(f));
     add("filesChanged lists every file the Developer changed", missing.length === 0, missing.length ? `not listed: ${missing.join(", ")}` : `listed: ${[...listed].join(", ")}`);
   }
-  if (c.setup.stage === "journeys") out.push(...journeysChecks(k, root, header, changed, log));
+  out.push(...journeysChecks(k, root, header, changed, log));
   return out;
 }
 
@@ -312,31 +242,45 @@ async function llmGrade(c: Case, outputs: string): Promise<Expectation[]> {
     "## The run's outputs",
     outputs,
   ].join("\n");
-  const text = await new Promise<string>((resolve, reject) => {
-    const child = spawn("claude", ["-p", "--model", GRADER_MODEL, "--output-format", "json", "--tools", ""], { stdio: ["pipe", "pipe", "inherit"] });
-    let out = "";
-    child.stdout.on("data", (d: Buffer) => (out += d));
-    child.on("error", reject);
-    child.on("exit", () => resolve(out));
-    child.stdin.end(prompt);
-  });
-  try {
-    const result = (JSON.parse(text) as { result: string }).result;
-    const arr = JSON.parse(result.slice(result.indexOf("["), result.lastIndexOf("]") + 1)) as Expectation[];
-    return c.assertions.map((a, i) => ({ text: a, passed: arr[i]?.passed === true, evidence: String(arr[i]?.evidence ?? "") }));
-  } catch {
-    return c.assertions.map((a) => ({ text: a, passed: false, evidence: `grader output unreadable: ${text.slice(0, 200)}` }));
+  const ask = () =>
+    new Promise<string>((resolve, reject) => {
+      const child = spawn("claude", ["-p", "--model", GRADER_MODEL, "--output-format", "json", "--tools", ""], { stdio: ["pipe", "pipe", "inherit"] });
+      let out = "";
+      child.stdout.on("data", (d: Buffer) => (out += d));
+      child.on("error", reject);
+      child.on("exit", () => resolve(out));
+      child.stdin.end(prompt);
+    });
+  const parse = (text: string): Expectation[] | undefined => {
+    try {
+      const result = (JSON.parse(text) as { result: string }).result;
+      const arr = JSON.parse(result.slice(result.indexOf("["), result.lastIndexOf("]") + 1)) as Expectation[];
+      return c.assertions.map((a, i) => ({ text: a, passed: arr[i]?.passed === true, evidence: String(arr[i]?.evidence ?? "") }));
+    } catch {
+      return undefined;
+    }
+  };
+  // The grader now and then answers with an empty result: ask once more before failing every assertion.
+  let text = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    text = await ask();
+    const graded = parse(text);
+    if (graded) return graded;
   }
+  return c.assertions.map((a) => ({ text: a, passed: false, evidence: `grader output unreadable: ${text.slice(0, 200)}` }));
 }
 
 async function runOne(c: Case, toolkitRoot: string, runDir: string) {
   const started = Date.now();
-  const { root } = c.setup.fixture === "counter-reflex" ? makeCounterProject(c) : makeProject(c);
+  const { root } = makeProject(c);
   const store = new ProjectStore(root);
   const recorder = new Recorder(new ClaudeRunner());
   const def = stageDef(c.setup);
   const client = def.perClient ? "web" : undefined;
   const meta = store.loadAsk("ASK-1");
+  // A reopened ask updates its deliverable in place: the grader needs the version before the run to judge that.
+  const planned = def.plan({ root, meta, config: store.loadConfig(), client });
+  const before = existsSync(join(root, planned.primary.path)) ? readFileSync(join(root, planned.primary.path), "utf8") : undefined;
   const outcome = await runStage(store, recorder, store.loadConfig(), meta, def, client, { commit: false, toolkitRoot });
   const durationMs = Date.now() - started;
 
@@ -387,6 +331,7 @@ async function runOne(c: Case, toolkitRoot: string, runDir: string) {
     [
       `### Deliverable (${plan.primary.path})`,
       deliverable,
+      ...(before ? ["### The same deliverable before the run (the role was asked to update it)", before] : []),
       journeysStage ? "### Contracts and journeys the role wrote or changed (diff)" : "### Code changes the role made (diff)",
       (codeDiff || "(none)").slice(0, journeysStage ? 40000 : 20000),
       ...(logs.length ? ["### The journeys, run by the harness against the Counter", logs.join("\n\n").slice(0, 12000)] : []),
@@ -448,7 +393,6 @@ async function main() {
     for (let k = 1; k <= Number(values.runs); k++) jobs.push({ c, runDir: join(caseDir, config, `run-${k}`) });
   }
   console.log(`${jobs.length} runs (${cases.length} cases × ${values.runs}), ${config}, prompts from ${relative(TOOLKIT_ROOT, toolkitRoot) || "plugins/"}`);
-  if (cases.some((c) => c.setup.fixture === "lists-web")) nodeModules();
   let cost = 0;
   let next = 0;
   const worker = async () => {

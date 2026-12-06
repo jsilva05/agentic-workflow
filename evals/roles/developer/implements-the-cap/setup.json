@@ -1,0 +1,27 @@
+{
+  "role": "developer",
+  "stage": "implementation",
+  "round": 1,
+  "title": "Cap the counter at 10",
+  "base": [
+    "cap-named",
+    "cap-spec",
+    "cap-plan"
+  ],
+  "checks": {
+    "stageOk": true,
+    "status": "done",
+    "webTestsPass": true,
+    "journeysOn": [
+      {
+        "own": true,
+        "expect": "pass"
+      }
+    ],
+    "hiddenTest": {
+      "file": "cap-keeps-state.test.ts",
+      "into": "web/core/src/screens/counter"
+    },
+    "filesChangedAccurate": true
+  }
+}

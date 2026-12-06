@@ -121,8 +121,10 @@ describe("tracks", () => {
     // QA writes the shared journeys from the spec and every client's design.
     expect(journeys).toMatchObject({ role: "qa-automation", inputs: ["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", ".agentic/overview.md"] });
     expect(journeys!.client).toBeUndefined();
-    expect(analyst!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", ".agentic/overview.md"]);
-    expect(developer!.inputs).toEqual(["asks/ASK-1/web/implementation-detail.md", "asks/ASK-1/tech-note.md"]);
+    // The Analyst and the Developer also get QA's journeys.md: its criteria table and notes for the Developers.
+    expect(analyst!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/web/design/design.md", "asks/ASK-1/journeys.md", ".agentic/overview.md"]);
+    expect(analyst!.task).toContain("bun run --cwd journeys test:web");
+    expect(developer!.inputs).toEqual(["asks/ASK-1/web/implementation-detail.md", "asks/ASK-1/tech-note.md", "asks/ASK-1/journeys.md"]);
     expect(developer!.outputs).toEqual(["asks/ASK-1/web/dev/round-1.md"]);
     expect(developer!.task).toContain("The web code is in web/");
     expect(developer!.task).toContain("bun run --cwd journeys test:web");
@@ -139,7 +141,7 @@ describe("tracks", () => {
     const runner = stub({ "tech-note.md": techNote("fix") });
     await newAsk(store, runner, "x", { journeys: passing, commit: false });
     expect(steps(runner)).toEqual(["architect", "qa-automation", "developer/web", "reviewer-a/web", "qa-exploratory/web"]);
-    expect(runner.runs[2]!.inputs).toEqual(["asks/ASK-1/tech-note.md"]);
+    expect(runner.runs[2]!.inputs).toEqual(["asks/ASK-1/tech-note.md", "asks/ASK-1/journeys.md"]);
   });
 
   it("uses the project's model overrides", async () => {

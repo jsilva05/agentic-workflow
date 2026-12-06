@@ -1,0 +1,80 @@
+{
+  "name": "Counter",
+  "description": "The tally counter: the only screen.",
+  "state": {
+    "type": "object",
+    "properties": {
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20
+      },
+      "canDecrement": {
+        "type": "boolean",
+        "description": "false at 0"
+      },
+      "canIncrement": {
+        "type": "boolean",
+        "description": "false at 20"
+      },
+      "notice": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "\"Maximum reached\" at 20; null below"
+      },
+      "saving": {
+        "type": "boolean",
+        "description": "true while a save is in flight"
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "\"Count can't be negative\" after a negative SetCount; \"The maximum is 20\" after a SetCount above 20; \"Couldn't save. Try again.\" after a failed save; null otherwise"
+      }
+    },
+    "required": [
+      "count",
+      "canDecrement",
+      "canIncrement",
+      "notice",
+      "saving",
+      "error"
+    ]
+  },
+  "actions": {
+    "Increment": {
+      "description": "does nothing at 20"
+    },
+    "Decrement": {
+      "description": "does nothing at 0"
+    },
+    "SetCount": {
+      "description": "a negative count or one above 20 is refused: the count stays and error says why",
+      "input": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      }
+    },
+    "Save": {
+      "description": "PUT /counter with the count; saving is true until it answers"
+    },
+    "Fill": {
+      "description": "sets the count to 20 and clears any error"
+    }
+  },
+  "navigation": {
+    "from": [],
+    "to": {}
+  }
+}

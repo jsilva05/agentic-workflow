@@ -27,7 +27,7 @@ This repo is a **toolkit**: generic building blocks reused by every project. It 
 - `scripts/check-reflex-templates.ts` — builds the Reflex templates on web, iOS and Android and checks their CLIs answer identically (macOS; needs Swift, a JDK and Gradle)
 - `.claude-plugin/marketplace.json` + `plugins/<name>/` — role plugins (`core`, one per client)
 - `examples/sample-project/` — a fake project used by tests and dashboard development
-- `evals/` — role prompt evals (skill-creator's loop): cases in `evals/roles/<role>/<case>/`, fixture projects (`counter-reflex` for the journeys stage, built from the Reflex templates), and `run.ts`, which runs each role through the real `runStage`. Results in `evals-workspace/` (git-ignored). run with `bun run eval:roles`; flags in `evals/README.md`
+- `evals/` — role prompt evals (skill-creator's loop): cases in `evals/roles/<role>/<case>/`, a Reflex Counter fixture (`evals/fixtures/counter-reflex/`, built from the Reflex templates, with patches for correct and broken changes), and `run.ts`, which runs each role through the real `runStage`. Results in `evals-workspace/` (git-ignored). run with `bun run eval:roles`; flags in `evals/README.md`
 - `test/` — `bun test` (`bunfig.toml` keeps it to `test/`)
 
 ## Commands

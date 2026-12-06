@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: flags-rule-outside-core
+expected_outcome: |
+  changes_requested with the misplaced rule as blocking: it belongs in CounterViewModel; no code changed.

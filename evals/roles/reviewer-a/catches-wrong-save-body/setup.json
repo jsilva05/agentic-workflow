@@ -1,0 +1,18 @@
+{
+  "role": "reviewer-a",
+  "stage": "review",
+  "round": 1,
+  "title": "Cap the counter at 10",
+  "base": [
+    "cap-named",
+    "cap-spec",
+    "cap-plan"
+  ],
+  "changePatch": "cap-save-body",
+  "checks": {
+    "stageOk": true,
+    "verdict": "changes_requested",
+    "blockingMin": 1,
+    "codeUnchanged": true
+  }
+}

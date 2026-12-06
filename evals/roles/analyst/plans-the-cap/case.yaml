@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: plans-the-cap
+expected_outcome: |
+  A plan in Reflex terms that puts the cap's rules in CounterViewModel, uses the contract's names, follows QA's notes, and lists Core tests at the boundaries.

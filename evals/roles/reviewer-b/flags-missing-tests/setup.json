@@ -2,12 +2,13 @@
   "role": "reviewer-b",
   "stage": "review",
   "round": 1,
+  "title": "Cap the counter at 10",
   "base": [
-    "plan"
+    "cap-named",
+    "cap-spec",
+    "cap-plan"
   ],
-  "change": [
-    "share-correct"
-  ],
+  "changePatch": "cap",
   "checks": {
     "stageOk": true,
     "verdict": "changes_requested",

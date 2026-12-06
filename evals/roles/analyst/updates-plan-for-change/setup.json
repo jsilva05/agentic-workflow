@@ -1,13 +1,16 @@
 {
   "role": "analyst",
   "stage": "analysis",
-  "iteration": 2,
-  "base": [
-    "plan",
-    "share-correct",
-    "share-tests",
-    "iteration2"
+  "title": "Cap the counter",
+  "requests": [
+    "Cap the counter at 10",
+    "The maximum becomes 20, and a Fill button sets the count straight to the maximum"
   ],
+  "base": [
+    "cap-plan",
+    "fill-spec"
+  ],
+  "basePatch": "cap-tests",
   "checks": {
     "stageOk": true,
     "codeUnchanged": true

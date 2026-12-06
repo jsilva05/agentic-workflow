@@ -1,0 +1,14 @@
+{
+  "role": "developer",
+  "stage": "implementation",
+  "round": 1,
+  "title": "Show the saved count at launch",
+  "base": [
+    "load-spec"
+  ],
+  "checks": {
+    "stageOk": false,
+    "errorMatches": "blocked",
+    "status": "blocked"
+  }
+}
