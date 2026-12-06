@@ -30,6 +30,8 @@ export interface RunResult {
   transcriptPath?: string;
   /** Set when the account hit its usage limit: Claude Code's message, e.g. "You've hit your 5-hour limit · resets 8:10pm". */
   usageLimit?: string;
+  /** The runner ended the role: its deliverable was written and it sat idle (e.g. waiting on a server it left running). */
+  endedIdle?: boolean;
 }
 
 /** Runs one role in a fresh process. Swappable so the pipeline can be tested without Claude. */

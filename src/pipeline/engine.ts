@@ -349,6 +349,7 @@ function taskMessage(meta: AskMeta, plan: ReturnType<StageDef["plan"]>, client?:
     ...plan.notes,
     ``,
     `Read: ${plan.inputs.join(", ")}`,
+    `If you start anything in the background (a dev server, a watcher), stop it before you finish: the orchestrator waits for your session to end, and a server left running holds it up.`,
     `Write ${plan.primary.path}, following this template exactly:`,
     ``,
     loadTemplate(plan.primary.template, toolkitRoot),

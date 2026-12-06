@@ -129,6 +129,8 @@ describe("tracks", () => {
     expect(developer!.outputs).toEqual(["asks/ASK-1/web/dev/round-1.md"]);
     expect(developer!.task).toContain("The web code is in web/");
     expect(developer!.task).toContain("bun run --cwd journeys test:web");
+    // Every role is told to stop what it starts in the background: a server left running holds the run up.
+    expect(developer!.task).toContain("stop it before you finish");
   });
 
   it("change: skips design", async () => {
