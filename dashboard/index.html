@@ -350,6 +350,118 @@ function stepDesign(by) {
   renderFocus();
 }
 
+const fileBtns = (paths) => paths.length ? `<div class="files">${paths.map((p) => `<button class="file-btn" data-file="${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "";
+
+function timeline() {
+  const a = state.ask;
+  const runByStart = new Map(a.runs.map((r) => [`${r.startedAt}|${r.role}|${r.client ?? ""}`, r]));
+  const byIter = new Map();
+  for (const e of a.timeline) { if (!byIter.has(e.iteration)) byIter.set(e.iteration, []); byIter.get(e.iteration).push(e); }
+  // Newest first: the latest iteration on top, and the latest step on top within it.
+  return [...byIter].reverse().map(([n, events]) => {
+    const it = a.iterations.find((i) => i.n === n);
+    const restart = it?.restartFrom ? Object.entries(it.restartFrom).map(([c, st]) => `${c} from ${st}`).join(", ") : "not planned yet";
+    const rows = [...events].reverse().map((e) => {
+      if (e.type === "stage.started") {
+        const r = runByStart.get(`${e.ts}|${e.role}|${e.client ?? ""}`);
+        if (!r) return "";
+        const icon = r.status === "done" ? `<span style="color:var(--good-text)">✓</span>` : r.status === "failed" ? `<span style="color:var(--critical-text)">✗</span>` : `<span style="color:var(--accent)">●</span>`;
+        const meta = [r.round ? `round ${r.round}` : "", r.model, r.durationMs != null ? dur(r.durationMs) : r.status === "open" ? "in progress" : "", r.usage?.costUsd != null ? money(r.usage.costUsd) : "", r.commit ? `<code>${esc(r.commit.sha)}</code>` : ""].filter(Boolean).join(" · ");
+        return `<div class="row"><span class="time">${time(r.startedAt)}</span><span class="icon">${icon}</span>
+          <div class="what"><b>${esc(r.stage)}</b> <span style="color:var(--text-secondary)">${esc(who(r))}</span>
+            ${r.error ? `<div class="err">${esc(r.error)}</div>` : ""}${fileBtns(r.deliverables)}</div>
+          <span class="meta">${meta}</span></div>`;
+      }
+      const note = {
+        "ask.created": () => `Ask created`,
+        "ask.iterated": () => `Reopened: ${esc(e.request)}`,
+        "track.set": () => `Track set to <b>${esc(e.track)}</b> by ${esc(e.by)}`,
+        "iteration.planned": () => `Planned: ${Object.entries(e.restartFrom).map(([c, st]) => `${esc(c)} restarts at <b>${esc(st)}</b>`).join(", ")}`,
+        "loop.round": () => `${esc(e.loop)} round ${e.round} (${esc(e.client)}): ${verdictChip(e.verdict)}${e.blockingFindings ? ` ${e.blockingFindings} blocking` : ""}`,
+        "loop.escalated": () => `<span class="chip warn">⚠ needs you</span> ${esc(e.loop)} loop (${esc(e.client)}) stopped after ${e.rounds} rounds`,
+        "decision.recorded": () => `Decision: ${esc(e.summary)}`,
+        "commit.created": () => `Commit <code>${esc(e.sha)}</code> ${esc(e.message)}`,
+        "ask.completed": () => `<span class="chip good">✓ completed</span>`,
+      }[e.type];
+      return note ? `<div class="row note"><span class="time">${time(e.ts)}</span><span class="icon">·</span><div>${note()}</div><span></span></div>` : "";
+    }).join("");
+    return `<section class="iter"><div class="iter-head"><b>Iteration ${n}</b><span class="req">${esc(it?.request ?? "")}</span>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${n > 1 ? `Restart: ${esc(restart)}` : `Started ${day(events[0].ts)} ${time(events[0].ts)}`}</div></div>
+      <div class="rows">${rows}</div></section>`;
+  }).join("");
+}
+
+function rounds() {
+  const a = state.ask;
+  if (!a.rounds.length) return `<p class="empty">No review or QA rounds yet.</p>`;
+  const clients = [...new Set(a.rounds.map((r) => r.client))];
+  return clients.map((c) => `<h3>${esc(c)}</h3><table class="grid"><thead><tr><th>Round</th><th>Check</th><th>Iteration</th><th>Reports</th><th class="num">Blocking</th><th>Result</th></tr></thead><tbody>${a.rounds
+    .filter((r) => r.client === c)
+    .map((r) => `<tr><td>${r.round}</td><td>${esc({ gate: "journeys gate", parity: "parity", review: "review", qa: "QA" }[r.loop] ?? r.loop)}</td><td>${r.iteration}</td>
+      <td>${r.reports.map((p) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0">${verdictChip(p.verdict)} <button class="file-btn" data-file="${esc(p.path)}">${esc(p.role)}</button></div>`).join("")}</td>
+      <td class="num">${r.blockingFindings}</td><td>${verdictChip(r.verdict)}</td></tr>`)
+    .join("")}</tbody></table>`).join("");
+}
+
+function barChart(title, rows) {
+  const max = Math.max(...rows.map((r) => r.costUsd), 0.0001);
+  return `<div class="chart"><h4>${esc(title)}</h4>${rows
+    .map((r) => `<div class="bar-row" data-tip="${esc(`${r.label}: ${money(r.costUsd)} · ${tokens(r.tokens)} tokens · ${r.runs} run${r.runs === 1 ? "" : "s"}`)}">
+      <span class="lbl">${esc(r.label)}</span><span class="track"><span class="bar" style="width:${(r.costUsd / max) * 100}%"></span></span><span class="val">${money(r.costUsd)}</span></div>`)
+    .join("")}</div>`;
+}
+
+function usage() {
+  const a = state.ask, u = a.usage;
+  if (!u.total.runs) return `<p class="empty">No usage recorded yet.</p>`;
+  const sort = (xs) => [...xs].sort((x, y) => y.costUsd - x.costUsd);
+  const charts = `<div class="charts">
+    ${barChart("Cost by stage", sort(u.byStage).map((x) => ({ ...x, label: x.stage })))}
+    ${barChart("Cost by role", sort(u.byRole).map((x) => ({ ...x, label: x.role })))}
+    ${barChart("Cost by iteration", u.byIteration.map((x) => ({ ...x, label: `iteration ${x.iteration}` })))}</div>`;
+  const rows = a.runs.filter((r) => r.usage).map((r) => `<tr><td>${r.iteration}</td><td>${esc(r.stage)}${r.round ? ` r${r.round}` : ""}</td><td>${esc(who(r))}</td><td>${esc(r.model)}</td>
+    <td class="num">${tokens(r.usage.inputTokens)}</td><td class="num">${tokens(r.usage.cacheReadTokens ?? 0)}</td><td class="num">${tokens(r.usage.cacheWriteTokens ?? 0)}</td><td class="num">${tokens(r.usage.outputTokens)}</td>
+    <td class="num">${dur(r.durationMs)}</td><td class="num">${r.usage.costUsd != null ? money(r.usage.costUsd) : "–"}</td></tr>`).join("");
+  return `${charts}<h3>Per role run</h3><div class="table-wrap"><table class="grid"><thead><tr><th>It.</th><th>Stage</th><th>Role</th><th>Model</th><th class="num">Input</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Output</th><th class="num">Time</th><th class="num">Cost</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p style="color:var(--text-muted);font-size:12px">Costs are Claude Code's own estimates. On a subscription they show relative weight, not what you pay.</p>`;
+}
+
+function files() {
+  const a = state.ask;
+  const groups = new Map();
+  for (const f of a.files) { const dir = f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "ask"; if (!groups.has(dir)) groups.set(dir, []); groups.get(dir).push(f); }
+  const tree = `<div class="tree">${[...groups].map(([dir, fs]) => `<div class="dir">${esc(dir)}/</div>${fs.map((f) => `<button data-file="${esc(f)}">${esc(f.split("/").pop())}</button>`).join("")}`).join("")}</div>`;
+  const commits = a.commits.length
+    ? `<h3>Commits</h3><table class="grid"><thead><tr><th>Commit</th><th>When</th><th>Message</th></tr></thead><tbody>${a.commits.map((c) => `<tr><td><code>${esc(c.sha)}</code></td><td>${day(c.date)} ${time(c.date)}</td><td>${esc(c.message)}</td></tr>`).join("")}</tbody></table>`
+    : `<p style="color:var(--text-muted)">No commits for this ask (not a git repository, or run with --no-commit).</p>`;
+  return `${tree}${commits}`;
+}
+
+async function openFile(path) {
+  state.file = path;
+  const id = state.ask.summary.id;
+  let viewer = document.querySelector(".viewer");
+  if (!viewer) { viewer = document.createElement("div"); viewer.className = "viewer"; document.body.append(viewer); }
+  // Path-style, so a mockup's relative links to its sibling files work inside the viewer.
+  const raw = `/api/asks/${encodeURIComponent(id)}/raw/${path.split("/").map(encodeURIComponent).join("/")}`;
+  viewer.innerHTML = `<header><code>${esc(path)}</code><a href="${raw}" target="_blank" rel="noreferrer">Raw</a><button data-close>Close</button></header><div class="body">Loading…</div>`;
+  const body = viewer.querySelector(".body");
+  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(path)) {
+    body.innerHTML = `<img src="${raw}" alt="${esc(path)}" style="max-width:100%;margin:16px 0">`;
+    return;
+  }
+  if (path.endsWith(".html")) {
+    body.style.padding = "0";
+    // The server sandboxes /raw with a CSP header (scripts run, no same-origin access).
+    body.innerHTML = `<iframe src="${raw}?embed" title="${esc(path)}"></iframe>`;
+    return;
+  }
+  const f = JSON.parse(await getJson(`/api/asks/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`));
+  if (f.kind === "markdown") body.innerHTML = `${f.header ? `<div class="yaml">${esc(f.header)}</div>` : ""}<div class="md">${f.html}</div>`;
+  else if (path.endsWith(".diff")) body.innerHTML = `<pre class="diff">${f.text.split("\n").map((l) => `<span class="${l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l) || " "}</span>`).join("")}</pre>`;
+  else body.innerHTML = `<pre class="plain">${esc(f.text)}</pre>`;
+}
+
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("[data-tab],[data-file],[data-close],[data-design-client],[data-design-step],[data-design-open],[data-design-zoom],[data-design-close]");
   if (!t) return;

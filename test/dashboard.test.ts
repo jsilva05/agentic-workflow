@@ -182,3 +182,47 @@ describe("the Designer and the dashboard", () => {
     expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Designs tab, web)");
   });
 });
+
+// The page itself, in a real browser: every tab renders, and nothing throws. (A refactor once
+// deleted four tabs' code and no test noticed, since none loaded the page.)
+describe("dashboard page in Chromium", () => {
+  const server = createDashboardServer(sample);
+  let base = "";
+  beforeAll(async () => {
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  });
+  afterAll(() => new Promise<void>((ok) => server.close(() => ok())));
+
+  it("renders every tab and the designs viewer without errors", async () => {
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${base}/#ASK-1`);
+      await page.waitForSelector(".tabs button");
+      const tabs = await page.$$eval(".tabs button", (bs) => bs.map((b) => (b as HTMLElement).dataset.tab!));
+      expect(tabs).toEqual(["timeline", "designs", "rounds", "usage", "files"]);
+      for (const tab of tabs) {
+        await page.click(`[data-tab="${tab}"]`);
+        const html = await page.$eval("#tab", (el) => el.innerHTML);
+        expect({ tab, empty: html.trim() === "" }).toEqual({ tab, empty: false });
+      }
+      // The designs index opens the full-window viewer, and Esc closes it.
+      await page.click('[data-tab="designs"]');
+      await page.click("[data-design-open]");
+      await page.waitForSelector(".focus iframe");
+      await page.keyboard.press("Escape");
+      expect(await page.$(".focus")).toBeNull();
+      // A file opens in the side panel.
+      await page.click('[data-tab="files"]');
+      await page.click(".tree [data-file]");
+      await page.waitForSelector(".viewer .body");
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
