@@ -1,6 +1,6 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { z } from "zod";
@@ -12,7 +12,11 @@ import type { RoleRun, RoleRunner, RunResult } from "./types.js";
  * billed to whatever account Claude Code is logged in with.
  */
 export class ClaudeRunner implements RoleRunner {
-  constructor(private readonly bin = process.env.AGENTIC_CLAUDE_BIN ?? "claude") {}
+  constructor(
+    private readonly bin = process.env.AGENTIC_CLAUDE_BIN ?? "claude",
+    /** How long a headless role may sit idle after writing its deliverable before it's ended (see headless). */
+    private readonly idleMs = Number(process.env.AGENTIC_IDLE_MS ?? 120_000),
+  ) {}
 
   run(run: RoleRun): Promise<RunResult> {
     return run.interactive ? this.interactive(run) : this.headless(run);
@@ -57,11 +61,32 @@ export class ClaudeRunner implements RoleRunner {
     ];
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: ["ignore", "pipe", "inherit"] });
+      const transcript = transcriptPath(run.cwd, sessionId);
+      const primary = run.outputs[0] ? join(run.cwd, run.outputs[0]) : undefined;
       let out = "";
+      let endedIdle = false;
       child.stdout.on("data", (d: Buffer) => (out += d.toString()));
-      child.on("error", (e) => reject(spawnError(e, this.bin)));
+      // Claude Code waits for a session's background commands before it exits. A role that leaves
+      // a dev server running would never end, and the run with it. So once the deliverable is
+      // written and nothing has happened for a while, the role is done: end it and what it started.
+      const watch = setInterval(() => {
+        if (!primary || !existsSync(primary) || child.pid === undefined) return;
+        if (Date.now() - Math.max(mtime(primary), mtime(transcript)) < this.idleMs) return;
+        endedIdle = true;
+        clearInterval(watch);
+        endTree(child.pid);
+      }, Math.min(5000, Math.max(200, this.idleMs / 4)));
+      child.on("error", (e) => {
+        clearInterval(watch);
+        reject(spawnError(e, this.bin));
+      });
       child.on("exit", (code) => {
-        const transcript = transcriptPath(run.cwd, sessionId);
+        clearInterval(watch);
+        if (endedIdle) {
+          // No JSON result when it's ended this way: the transcript has the running totals.
+          resolve({ exitCode: 0, usage: readUsage(out) ?? readSessionUsage(transcript), transcriptPath: transcript, endedIdle: true });
+          return;
+        }
         const usageLimit = code === 0 ? undefined : readUsageLimit(out, transcript);
         resolve({ exitCode: code ?? 1, usage: readUsage(out), transcriptPath: transcript, ...(usageLimit && { usageLimit }) });
       });
@@ -171,6 +196,41 @@ export function readSessionUsage(file: string): RunResult["usage"] {
     cacheWriteTokens: sum("cacheCreationInputTokens"),
     costUsd: state.totalCostUSD,
   };
+}
+
+const mtime = (p: string) => (existsSync(p) ? statSync(p).mtimeMs : 0);
+
+/** Every process started under `pid`, deepest first, from the process table. */
+export function descendants(pid: number): number[] {
+  let table: string;
+  try {
+    table = execFileSync("ps", ["-Ao", "pid=,ppid="], { encoding: "utf8" });
+  } catch {
+    return [];
+  }
+  const children = new Map<number, number[]>();
+  for (const line of table.trim().split("\n")) {
+    const [p, pp] = line.trim().split(/\s+/).map(Number);
+    if (!p || pp === undefined) continue;
+    children.set(pp, [...(children.get(pp) ?? []), p]);
+  }
+  const out: number[] = [];
+  const walk = (p: number) => {
+    for (const c of children.get(p) ?? []) {
+      walk(c);
+      out.push(c);
+    }
+  };
+  walk(pid);
+  return out;
+}
+
+/** Ends a process and everything it started (a dev server in the background, say): TERM, then KILL. */
+export function endTree(pid: number) {
+  const all = [...descendants(pid), pid];
+  const signal = (s: NodeJS.Signals) => all.forEach((p) => { try { process.kill(p, s); } catch { /* gone */ } });
+  signal("SIGTERM");
+  setTimeout(() => signal("SIGKILL"), 3000).unref();
 }
 
 /**
