@@ -72,7 +72,10 @@ function route(store: ProjectStore, pagePath: string, req: IncomingMessage, res:
 const LINK_BRIDGE =
   `<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||/^([a-z][a-z0-9+.-]*:|#|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({mockupLink:new URL(h,location.href).pathname},"*");},true);` +
   // Left and right arrows page through the mockups, even after a click inside one (unless the user is typing).
-  `document.addEventListener("keydown",function(e){if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;parent.postMessage({mockupKey:e.key},"*");});</script>`;
+  `document.addEventListener("keydown",function(e){if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;parent.postMessage({mockupKey:e.key},"*");});` +
+  // The content's real size, so the dashboard can scale a tall mockup (a phone) to fit the window.
+  `(function(){function size(){var b=document.body;if(!b)return;var h=0,w=0;for(var i=0;i<b.children.length;i++){var r=b.children[i].getBoundingClientRect();if(r.bottom>h)h=r.bottom;if(r.right>w)w=r.right;}h+=window.scrollY+(parseFloat(getComputedStyle(b).marginBottom)||0);parent.postMessage({mockupSize:{w:Math.ceil(w),h:Math.ceil(h)}},"*");}` +
+  `addEventListener("load",size);if(window.ResizeObserver)new ResizeObserver(size).observe(document.documentElement);size();})();</script>`;
 
 export function embedLinks(html: string): string {
   return /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${LINK_BRIDGE}</body>`) : html + LINK_BRIDGE;

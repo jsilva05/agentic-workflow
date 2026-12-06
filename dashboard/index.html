@@ -98,7 +98,7 @@
   .tree .dir { padding: 6px 16px 2px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
   .tree button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 4px 16px 4px 28px; cursor: pointer; font-family: var(--mono); font-size: 13px; }
   .tree button:hover { background: var(--surface-2); }
-  .viewer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 92vw); background: var(--surface-1); border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgb(0 0 0 / .12); display: flex; flex-direction: column; z-index: 20; }
+  .viewer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 92vw); background: var(--surface-1); border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgb(0 0 0 / .12); display: flex; flex-direction: column; z-index: 50; }
   .viewer header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .viewer header code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .viewer header button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
@@ -114,19 +114,24 @@
   pre.diff { font-family: var(--mono); font-size: 12px; margin: 16px 0; } pre.diff span { display: block; padding: 0 6px; }
   pre.diff .add { background: var(--diff-add); } pre.diff .del { background: var(--diff-del); } pre.diff .hunk { color: var(--text-muted); }
   pre.plain { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; margin: 16px 0; }
-  .designs .dbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-  .designs .pill { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 3px 12px; cursor: pointer; color: var(--text-secondary); }
-  .designs .pill.sel { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  .designs .nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-  .designs .nav button, .designs .nav a { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: inherit; text-decoration: none; font-size: 13px; }
-  .designs .nav button:disabled { opacity: .4; cursor: default; }
-  .designs .where { font-weight: 600; } .designs .where span { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .designs .dstage { height: calc(100vh - 300px); min-height: 460px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
-  .designs .dstage iframe { border: 0; width: 100%; height: 100%; display: block; }
-  .designs .dstrip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .designs .dstrip button { border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 12px; color: var(--text-secondary); }
-  .designs .dstrip button.sel { border-color: var(--accent); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--accent); }
-  .designs .hint { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
+  .design-index section { margin-bottom: 18px; }
+  .design-index h3 { display: flex; align-items: baseline; gap: 10px; }
+  .design-index h3 span { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+  .design-index .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .design-index .cards button { text-align: left; border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 10px 12px; cursor: pointer; color: var(--text-primary); }
+  .design-index .cards button:hover { border-color: var(--accent); }
+  .design-index .cards button small { display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+  .focus { position: fixed; inset: 0; z-index: 40; background: var(--surface-0, #111); display: flex; flex-direction: column; }
+  .focus .fbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--surface-1); flex-wrap: wrap; }
+  .focus .pill { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 2px 11px; cursor: pointer; color: var(--text-secondary); }
+  .focus .pill.sel { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .focus .where { font-weight: 600; margin-left: 6px; } .focus .where span { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .focus .ctl { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .focus .ctl button, .focus .ctl a { border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 2px 10px; cursor: pointer; color: inherit; text-decoration: none; font-size: 13px; }
+  .focus .ctl button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .focus .ctl button:disabled { opacity: .4; cursor: default; }
+  .focus .fstage { flex: 1; position: relative; overflow: auto; background: #fff; }
+  .focus .fstage iframe { border: 0; display: block; transform-origin: 0 0; position: absolute; top: 0; left: 0; }
   @media (max-width: 800px) { .app { grid-template-columns: 1fr; } aside { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -232,10 +237,10 @@ function renderAsk() {
   if (main.dataset.ask !== s.id || !document.getElementById("tab")) {
     main.dataset.ask = s.id;
     main.innerHTML = `<div id="ask-head"></div><div id="tab"></div>`;
-    state.design = null;
   }
   document.getElementById("ask-head").innerHTML = head;
   renderTab();
+  if (state.design) renderFocus();
   renderNav();
 }
 
@@ -268,30 +273,72 @@ const rawUrl = (path) => `/api/asks/${encodeURIComponent(state.ask.summary.id)}/
 
 function renderDesigns(el) {
   const sets = designSets();
-  if (!sets.length) { el.innerHTML = `<p class="empty">No designs yet. They appear here as each client's Designer writes its mockups.</p>`; return; }
-  let d = state.design;
-  if (!d || !sets.some((s) => s.client === d.client)) d = state.design = { client: sets[0].client, file: null };
+  el.innerHTML = sets.length
+    ? `<div class="design-index">${sets.map((s) => `<section><h3>${esc(s.client)} <span>${s.mockups.length} mockup${s.mockups.length === 1 ? "" : "s"}${s.doc ? ` · <a href="#" data-file="${esc(s.doc)}">design.md</a>` : ""}</span></h3>
+        <div class="cards">${s.mockups.map((f, i) => `<button data-design-open="${esc(f)}" data-design-client-of="${esc(s.client)}">${esc(mockupName(f))}<small>${i + 1} / ${s.mockups.length}</small></button>`).join("")}</div></section>`).join("")}
+      <p class="empty" style="text-align:left">Opens over the whole window. ← → move between mockups, F switches between fit and 100%, Esc closes.</p></div>`
+    : `<p class="empty">No designs yet. They appear here as each client's Designer writes its mockups.</p>`;
+}
+
+/** The full-window viewer: state.design = { client, file }, state.zoom = "fit" | "100". */
+function openDesign(client, file) {
+  state.design = { client, file };
+  renderFocus();
+}
+
+function closeDesign() {
+  document.querySelector(".focus")?.remove();
+  state.design = null;
+}
+
+function renderFocus() {
+  const d = state.design;
+  if (!d || !state.ask) return;
+  const sets = designSets();
   const set = sets.find((s) => s.client === d.client);
+  if (!set) return closeDesign();
   if (!set.mockups.includes(d.file)) d.file = set.mockups[0];
   const i = set.mockups.indexOf(d.file);
-  let view = el.querySelector(".designs");
+  let view = document.querySelector(".focus");
   if (!view) {
-    el.innerHTML = `<div class="designs"><div class="dbar"></div><div class="dstage"></div><div class="dstrip"></div><div class="hint">← and → move between mockups, also after clicking inside one.</div></div>`;
-    view = el.querySelector(".designs");
+    view = document.createElement("div");
+    view.className = "focus";
+    view.innerHTML = `<div class="fbar"></div><div class="fstage"></div>`;
+    document.body.append(view);
   }
-  view.querySelector(".dbar").innerHTML = `${sets.map((s) => `<button class="pill${s.client === d.client ? " sel" : ""}" data-design-client="${esc(s.client)}">${esc(s.client)}</button>`).join("")}
+  const zoom = state.zoom ?? "fit";
+  view.querySelector(".fbar").innerHTML = `${sets.map((s) => `<button class="pill${s.client === d.client ? " sel" : ""}" data-design-client="${esc(s.client)}">${esc(s.client)}</button>`).join("")}
     <span class="where">${esc(mockupName(d.file))} <span>${i + 1} / ${set.mockups.length}</span></span>
-    <span class="nav"><button data-design-step="-1" ${i === 0 ? "disabled" : ""} title="Previous (←)">←</button><button data-design-step="1" ${i === set.mockups.length - 1 ? "disabled" : ""} title="Next (→)">→</button>
-      ${set.doc ? `<button data-file="${esc(set.doc)}">design.md</button>` : ""}<a href="${rawUrl(d.file)}" target="_blank" rel="noreferrer">Open</a></span>`;
-  view.querySelector(".dstrip").innerHTML = set.mockups.map((f) => `<button class="${f === d.file ? "sel" : ""}" data-design-file="${esc(f)}">${esc(mockupName(f))}</button>`).join("");
+    <span class="ctl"><button data-design-zoom class="${zoom === "fit" ? "on" : ""}" title="Fit the whole mockup in the window (F)">Fit</button><button data-design-zoom class="${zoom === "100" ? "on" : ""}" title="Real size, scroll for the rest (F)">100%</button>
+      <button data-design-step="-1" ${i === 0 ? "disabled" : ""} title="Previous (←)">←</button><button data-design-step="1" ${i === set.mockups.length - 1 ? "disabled" : ""} title="Next (→)">→</button>
+      ${set.doc ? `<button data-file="${esc(set.doc)}">design.md</button>` : ""}<a href="${rawUrl(d.file)}" target="_blank" rel="noreferrer">Open</a><button data-design-close title="Close (Esc)">✕</button></span>`;
   // Only a different mockup reloads the frame. A new frame each time rather than a new src on the
   // same one: changing src adds a history entry per mockup, so Back would page through them.
-  const stage = view.querySelector(".dstage");
+  const stage = view.querySelector(".fstage");
   const src = `${rawUrl(d.file)}?embed`;
   if (stage.dataset.src !== src) {
     stage.dataset.src = src;
+    state.mockupSize = null;
     stage.innerHTML = `<iframe title="${esc(mockupName(d.file))}" src="${src}"></iframe>`;
   }
+  fitDesign();
+}
+
+/**
+ * Fit: scale the frame so the mockup's whole content fits the stage. The frame gets a viewport of
+ * stage/scale, so the mockup lays out as on a big screen, then is shrunk. 100%: the stage's size, scrolling.
+ */
+function fitDesign() {
+  const stage = document.querySelector(".focus .fstage");
+  const frame = stage?.querySelector("iframe");
+  if (!frame) return;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const size = state.mockupSize;
+  const scale = (state.zoom ?? "fit") === "fit" && size ? Math.min(1, H / size.h, W / Math.max(size.w, 1) || 1) : 1;
+  frame.style.width = `${W / scale}px`;
+  frame.style.height = `${scale < 1 ? H / scale : H}px`;
+  frame.style.transform = scale < 1 ? `scale(${scale})` : "";
+  stage.style.overflow = scale < 1 ? "hidden" : "auto";
 }
 
 function stepDesign(by) {
@@ -300,155 +347,49 @@ function stepDesign(by) {
   const i = set.mockups.indexOf(state.design.file) + by;
   if (i < 0 || i >= set.mockups.length) return;
   state.design.file = set.mockups[i];
-  renderTab();
-}
-
-const fileBtns = (paths) => paths.length ? `<div class="files">${paths.map((p) => `<button class="file-btn" data-file="${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "";
-
-function timeline() {
-  const a = state.ask;
-  const runByStart = new Map(a.runs.map((r) => [`${r.startedAt}|${r.role}|${r.client ?? ""}`, r]));
-  const byIter = new Map();
-  for (const e of a.timeline) { if (!byIter.has(e.iteration)) byIter.set(e.iteration, []); byIter.get(e.iteration).push(e); }
-  // Newest first: the latest iteration on top, and the latest step on top within it.
-  return [...byIter].reverse().map(([n, events]) => {
-    const it = a.iterations.find((i) => i.n === n);
-    const restart = it?.restartFrom ? Object.entries(it.restartFrom).map(([c, st]) => `${c} from ${st}`).join(", ") : "not planned yet";
-    const rows = [...events].reverse().map((e) => {
-      if (e.type === "stage.started") {
-        const r = runByStart.get(`${e.ts}|${e.role}|${e.client ?? ""}`);
-        if (!r) return "";
-        const icon = r.status === "done" ? `<span style="color:var(--good-text)">✓</span>` : r.status === "failed" ? `<span style="color:var(--critical-text)">✗</span>` : `<span style="color:var(--accent)">●</span>`;
-        const meta = [r.round ? `round ${r.round}` : "", r.model, r.durationMs != null ? dur(r.durationMs) : r.status === "open" ? "in progress" : "", r.usage?.costUsd != null ? money(r.usage.costUsd) : "", r.commit ? `<code>${esc(r.commit.sha)}</code>` : ""].filter(Boolean).join(" · ");
-        return `<div class="row"><span class="time">${time(r.startedAt)}</span><span class="icon">${icon}</span>
-          <div class="what"><b>${esc(r.stage)}</b> <span style="color:var(--text-secondary)">${esc(who(r))}</span>
-            ${r.error ? `<div class="err">${esc(r.error)}</div>` : ""}${fileBtns(r.deliverables)}</div>
-          <span class="meta">${meta}</span></div>`;
-      }
-      const note = {
-        "ask.created": () => `Ask created`,
-        "ask.iterated": () => `Reopened: ${esc(e.request)}`,
-        "track.set": () => `Track set to <b>${esc(e.track)}</b> by ${esc(e.by)}`,
-        "iteration.planned": () => `Planned: ${Object.entries(e.restartFrom).map(([c, st]) => `${esc(c)} restarts at <b>${esc(st)}</b>`).join(", ")}`,
-        "loop.round": () => `${esc(e.loop)} round ${e.round} (${esc(e.client)}): ${verdictChip(e.verdict)}${e.blockingFindings ? ` ${e.blockingFindings} blocking` : ""}`,
-        "loop.escalated": () => `<span class="chip warn">⚠ needs you</span> ${esc(e.loop)} loop (${esc(e.client)}) stopped after ${e.rounds} rounds`,
-        "decision.recorded": () => `Decision: ${esc(e.summary)}`,
-        "commit.created": () => `Commit <code>${esc(e.sha)}</code> ${esc(e.message)}`,
-        "ask.completed": () => `<span class="chip good">✓ completed</span>`,
-      }[e.type];
-      return note ? `<div class="row note"><span class="time">${time(e.ts)}</span><span class="icon">·</span><div>${note()}</div><span></span></div>` : "";
-    }).join("");
-    return `<section class="iter"><div class="iter-head"><b>Iteration ${n}</b><span class="req">${esc(it?.request ?? "")}</span>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${n > 1 ? `Restart: ${esc(restart)}` : `Started ${day(events[0].ts)} ${time(events[0].ts)}`}</div></div>
-      <div class="rows">${rows}</div></section>`;
-  }).join("");
-}
-
-function rounds() {
-  const a = state.ask;
-  if (!a.rounds.length) return `<p class="empty">No review or QA rounds yet.</p>`;
-  const clients = [...new Set(a.rounds.map((r) => r.client))];
-  return clients.map((c) => `<h3>${esc(c)}</h3><table class="grid"><thead><tr><th>Round</th><th>Check</th><th>Iteration</th><th>Reports</th><th class="num">Blocking</th><th>Result</th></tr></thead><tbody>${a.rounds
-    .filter((r) => r.client === c)
-    .map((r) => `<tr><td>${r.round}</td><td>${esc({ gate: "journeys gate", parity: "parity", review: "review", qa: "QA" }[r.loop] ?? r.loop)}</td><td>${r.iteration}</td>
-      <td>${r.reports.map((p) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0">${verdictChip(p.verdict)} <button class="file-btn" data-file="${esc(p.path)}">${esc(p.role)}</button></div>`).join("")}</td>
-      <td class="num">${r.blockingFindings}</td><td>${verdictChip(r.verdict)}</td></tr>`)
-    .join("")}</tbody></table>`).join("");
-}
-
-function barChart(title, rows) {
-  const max = Math.max(...rows.map((r) => r.costUsd), 0.0001);
-  return `<div class="chart"><h4>${esc(title)}</h4>${rows
-    .map((r) => `<div class="bar-row" data-tip="${esc(`${r.label}: ${money(r.costUsd)} · ${tokens(r.tokens)} tokens · ${r.runs} run${r.runs === 1 ? "" : "s"}`)}">
-      <span class="lbl">${esc(r.label)}</span><span class="track"><span class="bar" style="width:${(r.costUsd / max) * 100}%"></span></span><span class="val">${money(r.costUsd)}</span></div>`)
-    .join("")}</div>`;
-}
-
-function usage() {
-  const a = state.ask, u = a.usage;
-  if (!u.total.runs) return `<p class="empty">No usage recorded yet.</p>`;
-  const sort = (xs) => [...xs].sort((x, y) => y.costUsd - x.costUsd);
-  const charts = `<div class="charts">
-    ${barChart("Cost by stage", sort(u.byStage).map((x) => ({ ...x, label: x.stage })))}
-    ${barChart("Cost by role", sort(u.byRole).map((x) => ({ ...x, label: x.role })))}
-    ${barChart("Cost by iteration", u.byIteration.map((x) => ({ ...x, label: `iteration ${x.iteration}` })))}</div>`;
-  const rows = a.runs.filter((r) => r.usage).map((r) => `<tr><td>${r.iteration}</td><td>${esc(r.stage)}${r.round ? ` r${r.round}` : ""}</td><td>${esc(who(r))}</td><td>${esc(r.model)}</td>
-    <td class="num">${tokens(r.usage.inputTokens)}</td><td class="num">${tokens(r.usage.cacheReadTokens ?? 0)}</td><td class="num">${tokens(r.usage.cacheWriteTokens ?? 0)}</td><td class="num">${tokens(r.usage.outputTokens)}</td>
-    <td class="num">${dur(r.durationMs)}</td><td class="num">${r.usage.costUsd != null ? money(r.usage.costUsd) : "–"}</td></tr>`).join("");
-  return `${charts}<h3>Per role run</h3><div class="table-wrap"><table class="grid"><thead><tr><th>It.</th><th>Stage</th><th>Role</th><th>Model</th><th class="num">Input</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Output</th><th class="num">Time</th><th class="num">Cost</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p style="color:var(--text-muted);font-size:12px">Costs are Claude Code's own estimates. On a subscription they show relative weight, not what you pay.</p>`;
-}
-
-function files() {
-  const a = state.ask;
-  const groups = new Map();
-  for (const f of a.files) { const dir = f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "ask"; if (!groups.has(dir)) groups.set(dir, []); groups.get(dir).push(f); }
-  const tree = `<div class="tree">${[...groups].map(([dir, fs]) => `<div class="dir">${esc(dir)}/</div>${fs.map((f) => `<button data-file="${esc(f)}">${esc(f.split("/").pop())}</button>`).join("")}`).join("")}</div>`;
-  const commits = a.commits.length
-    ? `<h3>Commits</h3><table class="grid"><thead><tr><th>Commit</th><th>When</th><th>Message</th></tr></thead><tbody>${a.commits.map((c) => `<tr><td><code>${esc(c.sha)}</code></td><td>${day(c.date)} ${time(c.date)}</td><td>${esc(c.message)}</td></tr>`).join("")}</tbody></table>`
-    : `<p style="color:var(--text-muted)">No commits for this ask (not a git repository, or run with --no-commit).</p>`;
-  return `${tree}${commits}`;
-}
-
-async function openFile(path) {
-  state.file = path;
-  const id = state.ask.summary.id;
-  let viewer = document.querySelector(".viewer");
-  if (!viewer) { viewer = document.createElement("div"); viewer.className = "viewer"; document.body.append(viewer); }
-  // Path-style, so a mockup's relative links to its sibling files work inside the viewer.
-  const raw = `/api/asks/${encodeURIComponent(id)}/raw/${path.split("/").map(encodeURIComponent).join("/")}`;
-  viewer.innerHTML = `<header><code>${esc(path)}</code><a href="${raw}" target="_blank" rel="noreferrer">Raw</a><button data-close>Close</button></header><div class="body">Loading…</div>`;
-  const body = viewer.querySelector(".body");
-  if (/\.(png|jpe?g|webp|gif|svg)$/i.test(path)) {
-    body.innerHTML = `<img src="${raw}" alt="${esc(path)}" style="max-width:100%;margin:16px 0">`;
-    return;
-  }
-  if (path.endsWith(".html")) {
-    body.style.padding = "0";
-    // The server sandboxes /raw with a CSP header (scripts run, no same-origin access).
-    body.innerHTML = `<iframe src="${raw}?embed" title="${esc(path)}"></iframe>`;
-    return;
-  }
-  const f = JSON.parse(await getJson(`/api/asks/${encodeURIComponent(id)}/file?path=${encodeURIComponent(path)}`));
-  if (f.kind === "markdown") body.innerHTML = `${f.header ? `<div class="yaml">${esc(f.header)}</div>` : ""}<div class="md">${f.html}</div>`;
-  else if (path.endsWith(".diff")) body.innerHTML = `<pre class="diff">${f.text.split("\n").map((l) => `<span class="${l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l) || " "}</span>`).join("")}</pre>`;
-  else body.innerHTML = `<pre class="plain">${esc(f.text)}</pre>`;
+  renderFocus();
 }
 
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-tab],[data-file],[data-close],[data-design-client],[data-design-step],[data-design-file]");
+  const t = ev.target.closest("[data-tab],[data-file],[data-close],[data-design-client],[data-design-step],[data-design-open],[data-design-zoom],[data-design-close]");
   if (!t) return;
   ev.preventDefault();
-  if (t.dataset.designClient) { state.design = { client: t.dataset.designClient, file: null }; renderTab(); }
+  if (t.dataset.designOpen) openDesign(t.dataset.designClientOf, t.dataset.designOpen);
+  else if (t.dataset.designClient) openDesign(t.dataset.designClient, null);
   else if (t.dataset.designStep) stepDesign(Number(t.dataset.designStep));
-  else if (t.dataset.designFile) { state.design.file = t.dataset.designFile; renderTab(); }
+  else if ("designZoom" in t.dataset) { state.zoom = state.zoom === "100" ? "fit" : "100"; renderFocus(); }
+  else if ("designClose" in t.dataset) closeDesign();
   else if (t.dataset.tab) { state.tab = t.dataset.tab; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("sel", b.dataset.tab === state.tab)); renderTab(); }
   else if (t.dataset.file) openFile(t.dataset.file);
   else if ("close" in t.dataset) { document.querySelector(".viewer")?.remove(); state.file = null; }
 });
 const designKeys = (key) => {
-  if (state.tab !== "designs" || document.querySelector(".viewer")) return false;
+  if (!document.querySelector(".focus") || document.querySelector(".viewer")) return false;
   if (key === "ArrowLeft") stepDesign(-1);
   else if (key === "ArrowRight") stepDesign(1);
+  else if (key === "f" || key === "F") { state.zoom = state.zoom === "100" ? "fit" : "100"; renderFocus(); }
+  else if (key === "Escape") closeDesign();
   else return false;
   return true;
 };
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "Escape") document.querySelector(".viewer")?.remove();
+  // Esc closes the file panel first (it can sit on top of the designs), then the designs.
+  if (ev.key === "Escape" && document.querySelector(".viewer")) { document.querySelector(".viewer").remove(); return; }
   if (ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
   if (designKeys(ev.key)) ev.preventDefault();
 });
 // A mockup's own links (e.g. its state switcher) arrive here from the viewer frame; load the target the same way.
 window.addEventListener("message", (ev) => {
-  const stage = document.querySelector(".designs iframe");
+  const stage = document.querySelector(".focus iframe");
   if (stage && ev.source === stage.contentWindow && state.ask) {
     if (ev.data?.mockupKey) designKeys(ev.data.mockupKey);
+    if (ev.data?.mockupSize) { state.mockupSize = ev.data.mockupSize; fitDesign(); }
     const to = ev.data?.mockupLink;
     const prefix = `/api/asks/${encodeURIComponent(state.ask.summary.id)}/raw/`;
     if (typeof to === "string" && to.startsWith(prefix)) {
       const path = to.slice(prefix.length).split("/").map(decodeURIComponent).join("/");
       const set = designSets().find((s) => s.mockups.includes(path));
-      if (set) { state.design = { client: set.client, file: path }; renderTab(); } else openFile(path);
+      if (set) openDesign(set.client, path); else openFile(path);
     }
     return;
   }
@@ -467,7 +408,8 @@ document.addEventListener("mousemove", (ev) => {
   tip.style.left = `${Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8)}px`;
   tip.style.top = `${ev.clientY + 14}px`;
 });
-window.addEventListener("hashchange", () => { state.askJson = ""; document.querySelector(".viewer")?.remove(); poll(); });
+window.addEventListener("hashchange", () => { state.askJson = ""; document.querySelector(".viewer")?.remove(); closeDesign(); poll(); });
+window.addEventListener("resize", fitDesign);
 poll();
 setInterval(poll, 2000);
 </script>
