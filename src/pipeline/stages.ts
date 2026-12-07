@@ -404,13 +404,21 @@ export function reviewDef(reviewer: Reviewer): StageDef<typeof ReviewHeader> {
       const { abs, rel } = relPaths(ctx);
       const c = abs.client(clientOf(ctx));
       const round = devRound(ctx);
+      // Earlier rounds' reviews (both reviewers, this iteration): what the Developer was asked to fix.
+      // Without them a fresh reviewer can reverse an earlier finding and send the work back and forth.
+      const firstRound = ctx.meta.clients[clientOf(ctx)]?.firstRound ?? 1;
+      const earlier: string[] = [];
+      for (let r = firstRound; r < round; r++) for (const who of ["reviewer-a", "reviewer-b"] as const) if (existsSync(c.review(r, who))) earlier.push(rel(c.review(r, who)));
       return {
-        inputs: [...specInputs(ctx), rel(c.reviewDiff(round))],
+        inputs: [...specInputs(ctx), rel(c.reviewDiff(round)), ...earlier],
         primary: { path: rel(c.review(round, reviewer)), template: "review.md" },
         extraOutputs: [],
         notes: [
           `Review round ${round} of the ${ctx.client} changes. The diff is in ${rel(c.reviewDiff(round))}; the code is in ${codePath(ctx)}/.`,
           `Set reviewer: ${reviewer} and round: ${round} in the header. Do not change any code.`,
+          ...(earlier.length
+            ? [`Earlier rounds' reviews: ${earlier.join(", ")}. Check that their blocking findings were fixed. If you think an earlier finding was wrong, say so in a finding that names it and says which rule or requirement wins, rather than quietly asking for the opposite.`]
+            : []),
         ],
         commitPaths: [rel(abs.dir)],
       };
