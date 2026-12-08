@@ -82,7 +82,7 @@ export type AskMeta = z.infer<typeof AskMeta>;
 
 export const ASKS_DIR = "asks";
 
-export const Reviewer = z.enum(["reviewer-a", "reviewer-b"]);
+export const Reviewer = z.enum(["reviewer", "reviewer-a", "reviewer-b"]);
 export type Reviewer = z.infer<typeof Reviewer>;
 export const QaKind = z.enum(["automation", "exploratory"]);
 export type QaKind = z.infer<typeof QaKind>;

@@ -9,6 +9,7 @@ export const RoleId = z.enum([
   "designer",
   "analyst",
   "developer",
+  "reviewer",
   "reviewer-a",
   "reviewer-b",
   "qa-automation",
@@ -43,6 +44,7 @@ export const DEFAULT_MODELS: Record<RoleId, Model> = {
   designer: "sonnet",
   analyst: "sonnet",
   developer: "sonnet",
+  reviewer: "sonnet",
   "reviewer-a": "sonnet",
   "reviewer-b": "sonnet",
   // Writes the journeys. Haiku matched Sonnet on its evals, every broken implementation caught (evals, iteration 7).

@@ -1,7 +1,7 @@
 ---
 client: <client id>
 round: <round number>
-reviewer: <reviewer-a | reviewer-b>
+reviewer: <reviewer | reviewer-a | reviewer-b, as your task says>
 verdict: <pass | changes_requested>
 blocking: <number of blocking findings; 0 exactly when verdict is pass>
 ---

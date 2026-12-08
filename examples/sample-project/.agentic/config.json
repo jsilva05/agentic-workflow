@@ -16,6 +16,7 @@
     "maxRounds": 3
   },
   "review": {
+    "mode": "pair",
     "secondReviewer": "full-track"
   },
   "qa": {

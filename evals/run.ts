@@ -34,7 +34,7 @@ const WORKSPACE = join(TOOLKIT_ROOT, "evals-workspace");
 const GRADER_MODEL = "sonnet";
 
 const Setup = z.object({
-  role: z.enum(["analyst", "developer", "reviewer-a", "reviewer-b", "qa-automation"]),
+  role: z.enum(["analyst", "developer", "reviewer", "reviewer-a", "reviewer-b", "qa-automation"]),
   stage: z.enum(["analysis", "implementation", "review", "journeys"]),
   /** What the Counter app already has before the run: its web client (from the templates), journeys, contract. */
   existing: z.array(z.enum(["web", "journeys", "contract"])).default(["web", "journeys", "contract"]),
@@ -152,7 +152,7 @@ function makeProject(c: Case): { root: string; baseSha: string } {
 
 function stageDef(s: Setup): StageDef {
   if (s.stage === "journeys") return JOURNEYS;
-  if (s.stage === "review") return reviewDef(s.role as "reviewer-a" | "reviewer-b");
+  if (s.stage === "review") return reviewDef(s.role as "reviewer" | "reviewer-a" | "reviewer-b");
   return STAGES[s.stage]!;
 }
 
@@ -379,6 +379,8 @@ async function main() {
       model: { type: "string" },
       // Run the case's role at this effort level; results go to a folder named after it (with the model, if any).
       effort: { type: "string" },
+      // Run reviewer cases with another reviewer role, e.g. the single "reviewer" on Reviewer A and B's cases.
+      role: { type: "string" },
     },
   });
   const config = values.config!;
@@ -390,14 +392,16 @@ async function main() {
     sh(TOOLKIT_ROOT, "sh", ["-c", `git archive main plugins | tar -x -C "${snapshot}"`]);
   }
   const toolkitRoot = config === "old_skill" ? snapshot : TOOLKIT_ROOT;
-  const cases = loadCases(values.only);
+  const cases = loadCases(values.only).map((c) =>
+    values.role && c.setup.stage === "review" ? { ...c, setup: { ...c.setup, role: values.role as Setup["role"] } } : c,
+  );
   const iterDir = join(WORKSPACE, `iteration-${values.iteration}`);
   const jobs: { c: Case; runDir: string }[] = [];
   for (const c of cases) {
     const caseDir = join(iterDir, c.id);
     mkdirSync(caseDir, { recursive: true });
     writeFileSync(join(caseDir, "eval_metadata.json"), JSON.stringify({ eval_name: c.id, prompt: c.prompt, assertions: c.assertions }, null, 2));
-    const label = [values.model, values.effort].filter(Boolean).join("-") || config;
+    const label = [values.role, values.model, values.effort].filter(Boolean).join("-") || config;
     for (let k = 1; k <= Number(values.runs); k++) jobs.push({ c, runDir: join(caseDir, label, `run-${k}`) });
   }
   console.log(`${jobs.length} runs (${cases.length} cases × ${values.runs}), ${config}${values.model ? `, ${values.model}` : ""}${values.effort ? `, effort ${values.effort}` : ""}, prompts from ${relative(TOOLKIT_ROOT, toolkitRoot) || "plugins/"}`);

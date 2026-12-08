@@ -10,7 +10,7 @@ import {
   ReviewHeader,
   readVerdict,
   type QaKind,
-  type Reviewer,
+  Reviewer,
   OVERVIEW_FILE,
   TRACK_STAGES,
   TechNoteHeader,
@@ -347,7 +347,7 @@ export const IMPLEMENTATION: StageDef<typeof DevReportHeader> = {
     const previous =
       round > firstRound
         ? [
-            ...[c.review(round - 1, "reviewer-a"), c.review(round - 1, "reviewer-b"), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")].filter(
+            ...[...Reviewer.options.map((r) => c.review(round - 1, r)), c.qa(round - 1, "automation"), c.qa(round - 1, "exploratory")].filter(
               (p) => exists(p) && readVerdict(readFileSync(p, "utf8")) !== "pass",
             ),
             // The orchestrator's journey runs that failed: the gate after the last round, or the parity run.
@@ -408,7 +408,7 @@ export function reviewDef(reviewer: Reviewer): StageDef<typeof ReviewHeader> {
       // Without them a fresh reviewer can reverse an earlier finding and send the work back and forth.
       const firstRound = ctx.meta.clients[clientOf(ctx)]?.firstRound ?? 1;
       const earlier: string[] = [];
-      for (let r = firstRound; r < round; r++) for (const who of ["reviewer-a", "reviewer-b"] as const) if (existsSync(c.review(r, who))) earlier.push(rel(c.review(r, who)));
+      for (let r = firstRound; r < round; r++) for (const who of Reviewer.options) if (existsSync(c.review(r, who))) earlier.push(rel(c.review(r, who)));
       return {
         inputs: [...specInputs(ctx), rel(c.reviewDiff(round)), ...earlier],
         primary: { path: rel(c.review(round, reviewer)), template: "review.md" },
@@ -467,6 +467,7 @@ export function qaDef(kind: QaKind): StageDef<typeof QaHeader> {
 
 /** Which reviewers run for this ask, given the project's settings. */
 export function reviewersFor(meta: AskMeta, config: ProjectConfig): Reviewer[] {
+  if (config.review.mode === "single") return ["reviewer"];
   const second = config.review.secondReviewer;
   return second === "always" || (second === "full-track" && meta.track === "full") ? ["reviewer-a", "reviewer-b"] : ["reviewer-a"];
 }

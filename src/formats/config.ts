@@ -39,9 +39,15 @@ export const ProjectConfig = z.object({
   review: z
     .object({
       /** When reviewer B runs besides reviewer A. Default keeps Pro usage down. */
+      /**
+       * single: one reviewer covering correctness and how the code is built (the default; about half
+       * the cost of two). pair: Reviewer A (correctness) and Reviewer B (design), independently.
+       */
+      mode: z.enum(["single", "pair"]).default("single"),
+      /** In pair mode: when reviewer B runs besides reviewer A. */
       secondReviewer: z.enum(["full-track", "always", "never"]).default("full-track"),
     })
-    .default({ secondReviewer: "full-track" }),
+    .default({ mode: "single", secondReviewer: "full-track" }),
   qa: z
     .object({
       /** Exploratory QA per client, after review. It walks the app through the CLI (no device), so it's on by default. */

@@ -44,7 +44,7 @@ export function defaultContent(run: RoleRun, output: string): string {
   if (output.endsWith("implementation-detail.md")) return doc(`client: ${run.client}\nsteps: 3`, "Stub implementation detail");
   const devRound = /\/dev\/round-(\d+)\.md$/.exec(output)?.[1];
   if (devRound) return doc(`client: ${run.client}\nround: ${devRound}\nstatus: done\nfilesChanged: []`, "Stub dev report");
-  const review = /\/reviews\/round-(\d+)-(reviewer-[ab])\.md$/.exec(output);
+  const review = /\/reviews\/round-(\d+)-(reviewer(?:-[ab])?)\.md$/.exec(output);
   if (review) return doc(`client: ${run.client}\nround: ${review[1]}\nreviewer: ${review[2]}\nverdict: pass\nblocking: 0`, "Stub review");
   const qa = /\/qa\/round-(\d+)-(automation|exploratory)\.md$/.exec(output);
   if (qa) return doc(`client: ${run.client}\nround: ${qa[1]}\nkind: ${qa[2]}\nverdict: pass\nblocking: 0`, "Stub QA report");
