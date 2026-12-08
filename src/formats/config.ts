@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Model, RoleId } from "./roles.js";
+import { Effort, Model, RoleId } from "./roles.js";
 
 /** A client id is the name of a client plugin: "android", "ios", "web", later "mac", "watch"... */
 export const ClientId = z.string().regex(/^[a-z][a-z0-9-]*$/, "lowercase letters, digits and dashes");
@@ -28,6 +28,8 @@ export const ProjectConfig = z.object({
     .refine((c) => Object.keys(c).length > 0, "enable at least one client"),
   /** Per-role model overrides on top of DEFAULT_MODELS. */
   models: z.partialRecord(RoleId, Model).default({}),
+  /** Per-role effort overrides on top of DEFAULT_EFFORTS. */
+  efforts: z.partialRecord(RoleId, Effort).default({}),
   loops: z
     .object({
       /** Developer rounds (each followed by review and QA) before the ask escalates to the user. */

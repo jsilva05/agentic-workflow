@@ -31,6 +31,13 @@ export const Model = z.union([
 export type Model = z.infer<typeof Model>;
 
 /** Defaults tuned for the Pro plan. Projects can override any of them in config. */
+/** Claude Code's effort level (`--effort`): how much the model thinks per turn. */
+export const Effort = z.enum(["low", "medium", "high", "xhigh", "max"]);
+export type Effort = z.infer<typeof Effort>;
+
+/** Per-role effort, chosen with the role evals. A role not listed runs at its model's default. */
+export const DEFAULT_EFFORTS: Partial<Record<RoleId, Effort>> = {};
+
 export const DEFAULT_MODELS: Record<RoleId, Model> = {
   architect: "opus",
   designer: "sonnet",

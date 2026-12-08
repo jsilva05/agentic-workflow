@@ -29,7 +29,7 @@ export class ClaudeRunner implements RoleRunner {
    */
   private interactive(run: RoleRun): Promise<RunResult> {
     const sessionId = randomUUID();
-    const args = [...allowedToolsArgs(run), "--session-id", sessionId, "--model", run.model, "--append-system-prompt", run.instructions, run.task];
+    const args = [...allowedToolsArgs(run), ...effortArgs(run), "--session-id", sessionId, "--model", run.model, "--append-system-prompt", run.instructions, run.task];
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: "inherit" });
       child.on("error", (e) => reject(spawnError(e, this.bin)));
@@ -57,6 +57,7 @@ export class ClaudeRunner implements RoleRunner {
       "json",
       "--permission-mode",
       "acceptEdits",
+      ...effortArgs(run),
       ...allowedToolsArgs(run),
     ];
     return new Promise((resolve, reject) => {
@@ -232,6 +233,8 @@ export function endTree(pid: number) {
   signal("SIGTERM");
   setTimeout(() => signal("SIGKILL"), 3000).unref();
 }
+
+const effortArgs = (run: Pick<RoleRun, "effort">) => (run.effort ? ["--effort", run.effort] : []);
 
 /**
  * One `--allowedTools` per rule: rules contain spaces ("Bash(npm run *)"), and the flag

@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { z } from "zod";
 import {
   AGENTIC_DIR,
+  DEFAULT_EFFORTS,
   DEFAULT_MODELS,
   ROLE_OVERRIDES_DIR,
   type ClientId,
+  type Effort,
   type Model,
   type ProjectConfig,
   type RoleId,
@@ -69,6 +71,11 @@ export function skillReading(configDir = process.env.CLAUDE_CONFIG_DIR): string[
 
 export function modelFor(config: ProjectConfig, role: RoleId): Model {
   return config.models[role] ?? DEFAULT_MODELS[role];
+}
+
+/** The role's effort level, or undefined for the model's own default. */
+export function effortFor(config: ProjectConfig, role: RoleId): Effort | undefined {
+  return config.efforts[role] ?? DEFAULT_EFFORTS[role];
 }
 
 export function loadTemplate(name: string, toolkitRoot = TOOLKIT_ROOT): string {

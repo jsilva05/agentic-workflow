@@ -11,7 +11,7 @@ import {
   Stage,
 } from "../formats/index.js";
 import { commitPaths, headSha, uncommittedFiles } from "../git.js";
-import { allowedToolsFor, loadInstructions, loadTemplate, modelFor } from "../roles.js";
+import { allowedToolsFor, effortFor, loadInstructions, loadTemplate, modelFor } from "../roles.js";
 import type { RoleRunner, RunResult } from "../runner/types.js";
 import type { ProjectStore } from "../store.js";
 import { runCheckRound } from "./loops.js";
@@ -64,6 +64,7 @@ export async function runStage(
   const ctx: PlanContext = { root: store.root, meta, config, client, ...(opts.dashboardUrl && { dashboardUrl: opts.dashboardUrl }) };
   const plan = def.plan(ctx);
   const model = modelFor(config, def.role);
+  const effort = effortFor(config, def.role);
   const base = { stage: def.stage, role: def.role, ...(client && { client }) };
 
   const fail = (error: string): StageOutcome => {
@@ -77,7 +78,7 @@ export async function runStage(
 
   opts.onStage?.(def.stage, def.role, client);
   const allowedTools = allowedToolsFor(config, client, opts.toolkitRoot);
-  store.appendEvent(meta.id, { type: "stage.started", ...base, model, ...(allowedTools.length > 0 && { allowedTools }) });
+  store.appendEvent(meta.id, { type: "stage.started", ...base, model, ...(effort && { effort }), ...(allowedTools.length > 0 && { allowedTools }) });
   const started = Date.now();
 
   let result: RunResult;
@@ -85,6 +86,7 @@ export async function runStage(
     result = await runner.run({
       role: def.role,
       model,
+      ...(effort && { effort }),
       cwd: store.root,
       interactive: def.interactive,
       instructions: loadInstructions(store.root, def.role, client, opts.toolkitRoot),

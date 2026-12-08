@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AskId, Stage, Track } from "./ask.js";
 import { ClientId } from "./config.js";
-import { Model, RoleId } from "./roles.js";
+import { Effort, Model, RoleId } from "./roles.js";
 
 /**
  * One line of `asks/ASK-N/events.jsonl`. Append-only: the orchestrator never rewrites it.
@@ -40,6 +40,8 @@ export const AgenticEvent = z.discriminatedUnion("type", [
     stage: Stage,
     role: RoleId,
     model: Model,
+    /** Claude Code's effort level for the run, when one was set. */
+    effort: Effort.optional(),
     client: ClientId.optional(),
     /** Commands the role could run without approval, so a refused command can be explained later. */
     allowedTools: z.array(z.string()).optional(),
