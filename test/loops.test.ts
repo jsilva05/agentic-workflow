@@ -44,6 +44,25 @@ const setConfig = (patch: object) => {
 };
 
 describe("review loop", () => {
+  it("from round 2, reruns only the reviewers who blocked", async () => {
+    setConfig({ review: { secondReviewer: "always" } });
+    const runner = stub("change", (role, round) => (role === "reviewer-b" && round === 1 ? "fail" : "pass"));
+    const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
+
+    // Reviewer A passed round 1 and isn't asked again; Reviewer B, who blocked, checks the fix.
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst", "developer#1", "reviewer-a#1", "reviewer-b#1", "developer#2", "reviewer-b#2", "qa-exploratory#2"]);
+    expect(meta.clients.web).toMatchObject({ stage: "done", round: 2 });
+  });
+
+  it("reruns every reviewer when the work came back from QA, not from review", async () => {
+    setConfig({ review: { secondReviewer: "always" } });
+    const runner = stub("change", (role, round) => (role === "qa-exploratory" && round === 1 ? "fail" : "pass"));
+    await newAsk(store, runner, "x", { journeys: passing, commit: false });
+
+    // Both passed round 1, but neither has seen round 2's changes.
+    expect(steps(runner)).toEqual(["architect", "qa-automation", "analyst", "developer#1", "reviewer-a#1", "reviewer-b#1", "qa-exploratory#1", "developer#2", "reviewer-a#2", "reviewer-b#2", "qa-exploratory#2"]);
+  });
+
   it("sends blocking review findings back to the Developer, then moves on when they pass", async () => {
     const runner = stub("change", (role, round) => (role === "reviewer-a" && round === 1 ? "fail" : "pass"));
     const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
