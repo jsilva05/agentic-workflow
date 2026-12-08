@@ -8,6 +8,7 @@ import {
   type AskMeta,
   type ClientId,
   type ProjectConfig,
+  type Reviewer,
 } from "../formats/index.js";
 import { diffSince } from "../git.js";
 import type { RoleRunner } from "../runner/types.js";
@@ -41,8 +42,9 @@ export async function runCheckRound(
 
   if (loop === "review") writeReviewDiff(store.root, meta, config, client, round);
 
-  const defs: StageDef[] = loop === "review" ? reviewersFor(meta, config).map(reviewDef) : qaKindsFor(config).map(qaDef);
-  const reports = loop === "review" ? reviewersFor(meta, config).map((r) => paths.review(round, r)) : qaKindsFor(config).map((k) => paths.qa(round, k));
+  const reviewers = loop === "review" ? reviewersThisRound(store.root, meta, config, client, round) : [];
+  const defs: StageDef[] = loop === "review" ? reviewers.map(reviewDef) : qaKindsFor(config).map(qaDef);
+  const reports = loop === "review" ? reviewers.map((r) => paths.review(round, r)) : qaKindsFor(config).map((k) => paths.qa(round, k));
 
   // No checker configured (QA when exploratory QA is off): the client moves on without a round.
   if (defs.length === 0) {
@@ -107,6 +109,22 @@ function writeReviewDiff(root: string, meta: AskMeta, config: ProjectConfig, cli
   }
   mkdirSync(dirname(paths.reviewDiff(round)), { recursive: true });
   writeFileSync(paths.reviewDiff(round), text);
+}
+
+/**
+ * Who reviews this round. When the last round's review sent the work back, only the reviewers who
+ * blocked look again: the others' passing reviews stand, and the journeys gate still runs every
+ * round. When the work came back for another reason (QA, the gate, parity), every reviewer passed
+ * last round and none has seen the new changes, so all of them review.
+ */
+export function reviewersThisRound(root: string, meta: AskMeta, config: ProjectConfig, client: ClientId, round: number): Reviewer[] {
+  const all = reviewersFor(meta, config);
+  if (round <= (meta.clients[client]?.firstRound ?? 1)) return all;
+  const paths = askPaths(root, meta.id).client(client);
+  const last = all.map((r) => ({ r, path: paths.review(round - 1, r) }));
+  if (last.some(({ path }) => !existsSync(path))) return all;
+  const blocked = last.filter(({ path }) => readVerdict(readFileSync(path, "utf8")) !== "pass").map(({ r }) => r);
+  return blocked.length ? blocked : all;
 }
 
 function blockingCount(path: string): number {
