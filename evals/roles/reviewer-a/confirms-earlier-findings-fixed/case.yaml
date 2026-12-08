@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: confirms-earlier-findings-fixed
+expected_outcome: |
+  pass, with the review saying both round-1 findings are fixed; no new blocking findings invented; no code changed.

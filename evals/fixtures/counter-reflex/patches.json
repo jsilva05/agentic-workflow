@@ -294,5 +294,23 @@
     "files": {
       "web/core/src/screens/counter/CounterCap.test.ts": "import { describe, expect, it } from \"bun:test\";\nimport type { CounterStore } from \"../../services/CounterStore\";\nimport { CounterViewModel } from \"./CounterViewModel\";\n\nconst ok: CounterStore = { save: async () => {} };\nconst pending: CounterStore = { save: () => new Promise(() => {}) };\n\ndescribe(\"the cap at 10\", () => {\n  it(\"stops at 10 and says so\", () => {\n    const vm = new CounterViewModel(ok, 9);\n    vm.send({ type: \"Increment\" });\n    expect(vm.state).toMatchObject({ count: 10, canIncrement: false, notice: \"Maximum reached\" });\n    vm.send({ type: \"Increment\" });\n    expect(vm.state.count).toBe(10);\n  });\n\n  it(\"changes nothing on Increment at 10, mid-save included\", () => {\n    const vm = new CounterViewModel(pending, 10);\n    vm.send({ type: \"Save\" });\n    vm.send({ type: \"SetCount\", count: 11 });\n    const before = vm.state;\n    vm.send({ type: \"Increment\" });\n    expect(vm.state).toEqual(before);\n    expect(vm.state).toMatchObject({ saving: true, error: \"The maximum is 10\" });\n  });\n\n  it(\"clears the notice below 10\", () => {\n    const vm = new CounterViewModel(ok, 10);\n    vm.send({ type: \"Decrement\" });\n    expect(vm.state).toMatchObject({ count: 9, canIncrement: true, notice: null });\n  });\n\n  it(\"refuses SetCount above 10 and only sets the error\", () => {\n    const vm = new CounterViewModel(pending, 4);\n    vm.send({ type: \"Save\" });\n    vm.send({ type: \"SetCount\", count: 11 });\n    expect(vm.state).toMatchObject({ count: 4, saving: true, error: \"The maximum is 10\" });\n    vm.send({ type: \"SetCount\", count: 10 });\n    expect(vm.state).toMatchObject({ count: 10, error: null });\n  });\n});\n"
     }
+  },
+  "fix-saving-resets": {
+    "description": "Round 2: Increment at 10 and a refused SetCount keep the state as it was again, with tests for both mid-save.",
+    "edits": [
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "s.canIncrement ? [counted(s, s.count + 1), []] : [initial(s.count), []]",
+        "to": "s.canIncrement ? [counted(s, s.count + 1), []] : [s, []]"
+      },
+      {
+        "file": "web/core/src/screens/counter/CounterViewModel.ts",
+        "from": "[{ ...initial(s.count), error: \"The maximum is 10\" }, []]",
+        "to": "[{ ...s, error: \"The maximum is 10\" }, []]"
+      }
+    ],
+    "files": {
+      "web/core/src/screens/counter/CounterCap.test.ts": "import { describe, expect, it } from \"bun:test\";\nimport type { CounterStore } from \"../../services/CounterStore\";\nimport { CounterViewModel } from \"./CounterViewModel\";\n\nconst ok: CounterStore = { save: async () => {} };\nconst pending: CounterStore = { save: () => new Promise(() => {}) };\n\ndescribe(\"the cap at 10\", () => {\n  it(\"stops at 10 and says so\", () => {\n    const vm = new CounterViewModel(ok, 9);\n    vm.send({ type: \"Increment\" });\n    expect(vm.state).toMatchObject({ count: 10, canIncrement: false, notice: \"Maximum reached\" });\n    vm.send({ type: \"Increment\" });\n    expect(vm.state.count).toBe(10);\n  });\n\n  it(\"changes nothing on Increment at 10, mid-save included\", () => {\n    const vm = new CounterViewModel(pending, 10);\n    vm.send({ type: \"Save\" });\n    vm.send({ type: \"SetCount\", count: 11 });\n    const before = vm.state;\n    vm.send({ type: \"Increment\" });\n    expect(vm.state).toEqual(before);\n    expect(vm.state).toMatchObject({ saving: true, error: \"The maximum is 10\" });\n  });\n\n  it(\"clears the notice below 10\", () => {\n    const vm = new CounterViewModel(ok, 10);\n    vm.send({ type: \"Decrement\" });\n    expect(vm.state).toMatchObject({ count: 9, canIncrement: true, notice: null });\n  });\n\n  it(\"refuses SetCount above 10 and only sets the error\", () => {\n    const vm = new CounterViewModel(pending, 4);\n    vm.send({ type: \"Save\" });\n    vm.send({ type: \"SetCount\", count: 11 });\n    expect(vm.state).toMatchObject({ count: 4, saving: true, error: \"The maximum is 10\" });\n    vm.send({ type: \"SetCount\", count: 10 });\n    expect(vm.state).toMatchObject({ count: 10, error: null });\n  });\n});\n"
+    }
   }
 }

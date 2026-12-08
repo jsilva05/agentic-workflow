@@ -55,6 +55,14 @@ describe("review loop", () => {
     expect(dev2.inputs).toContain("asks/ASK-1/web/reviews/round-1-reviewer-a.md");
     expect(dev2.task).toContain("Fix every blocking finding in: asks/ASK-1/web/reviews/round-1-reviewer-a.md");
 
+    // The round-2 reviewer sees what round 1 asked for, so it checks the fix rather than reversing it unseen.
+    const review2 = runner.runs[6]!;
+    expect(review2.role).toBe("reviewer-a");
+    expect(review2.inputs).toContain("asks/ASK-1/web/reviews/round-1-reviewer-a.md");
+    expect(review2.task).toContain("Earlier rounds' reviews: asks/ASK-1/web/reviews/round-1-reviewer-a.md");
+    // Round 1 had none.
+    expect(runner.runs[4]!.inputs.some((p) => /\/reviews\/round-.*\.md$/.test(p))).toBe(false);
+
     const rounds = store.loadEvents("ASK-1").filter((e) => e.type === "loop.round");
     expect(rounds.map((e) => e.type === "loop.round" && `${e.loop}#${e.round}:${e.verdict}:${e.blockingFindings}`)).toEqual([
       "gate#1:pass:0",
