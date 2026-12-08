@@ -270,7 +270,7 @@ async function llmGrade(c: Case, outputs: string): Promise<Expectation[]> {
   return c.assertions.map((a) => ({ text: a, passed: false, evidence: `grader output unreadable: ${text.slice(0, 200)}` }));
 }
 
-async function runOne(c: Case, toolkitRoot: string, runDir: string) {
+async function runOne(c: Case, toolkitRoot: string, runDir: string, model?: string) {
   const started = Date.now();
   const { root } = makeProject(c);
   const store = new ProjectStore(root);
@@ -281,7 +281,9 @@ async function runOne(c: Case, toolkitRoot: string, runDir: string) {
   // A reopened ask updates its deliverable in place: the grader needs the version before the run to judge that.
   const planned = def.plan({ root, meta, config: store.loadConfig(), client });
   const before = existsSync(join(root, planned.primary.path)) ? readFileSync(join(root, planned.primary.path), "utf8") : undefined;
-  const outcome = await runStage(store, recorder, store.loadConfig(), meta, def, client, { commit: false, toolkitRoot });
+  const config = store.loadConfig();
+  if (model) config.models = { ...config.models, [c.setup.role]: model as (typeof config.models)[keyof typeof config.models] };
+  const outcome = await runStage(store, recorder, config, meta, def, client, { commit: false, toolkitRoot });
   const durationMs = Date.now() - started;
 
   // The deliverable's path as planned before the run (apply may have moved the ask on).
@@ -372,6 +374,8 @@ async function main() {
       runs: { type: "string", default: "3" },
       only: { type: "string" },
       concurrency: { type: "string", default: "3" },
+      // Run the case's role on another model (e.g. haiku) than the toolkit's default; results go to a folder named after it.
+      model: { type: "string" },
     },
   });
   const config = values.config!;
@@ -390,9 +394,9 @@ async function main() {
     const caseDir = join(iterDir, c.id);
     mkdirSync(caseDir, { recursive: true });
     writeFileSync(join(caseDir, "eval_metadata.json"), JSON.stringify({ eval_name: c.id, prompt: c.prompt, assertions: c.assertions }, null, 2));
-    for (let k = 1; k <= Number(values.runs); k++) jobs.push({ c, runDir: join(caseDir, config, `run-${k}`) });
+    for (let k = 1; k <= Number(values.runs); k++) jobs.push({ c, runDir: join(caseDir, values.model ?? config, `run-${k}`) });
   }
-  console.log(`${jobs.length} runs (${cases.length} cases × ${values.runs}), ${config}, prompts from ${relative(TOOLKIT_ROOT, toolkitRoot) || "plugins/"}`);
+  console.log(`${jobs.length} runs (${cases.length} cases × ${values.runs}), ${config}${values.model ? `, ${values.model}` : ""}, prompts from ${relative(TOOLKIT_ROOT, toolkitRoot) || "plugins/"}`);
   let cost = 0;
   let next = 0;
   const worker = async () => {
@@ -400,7 +404,7 @@ async function main() {
       const { c, runDir } = jobs[next++]!;
       const t0 = Date.now();
       try {
-        const r = await runOne(c, toolkitRoot, runDir);
+        const r = await runOne(c, toolkitRoot, runDir, values.model);
         cost += r.costUsd;
         console.log(`${c.id} ${relative(iterDir, runDir)}: ${r.passed}/${r.total} · $${r.costUsd.toFixed(2)} · ${Math.round((Date.now() - t0) / 1000)}s · total $${cost.toFixed(2)}`);
       } catch (e) {

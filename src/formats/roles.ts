@@ -38,7 +38,8 @@ export const DEFAULT_MODELS: Record<RoleId, Model> = {
   developer: "sonnet",
   "reviewer-a": "sonnet",
   "reviewer-b": "sonnet",
-  "qa-automation": "sonnet",
+  // Writes the journeys. Haiku matched Sonnet on its evals, every broken implementation caught (evals, iteration 7).
+  "qa-automation": "haiku",
   "qa-exploratory": "sonnet",
   utility: "haiku",
 };
