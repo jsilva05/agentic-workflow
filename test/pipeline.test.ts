@@ -376,6 +376,28 @@ describe("design mockups", () => {
     expect(store.loadAsk("ASK-1").clients.web!.stage).toBe("journeys");
   });
 
+  it("tells the runner when an interactive role is done: its deliverable approved, written in this session", async () => {
+    const seen: boolean[] = [];
+    const doc = join(root, "asks/ASK-1/web/design/design.md");
+    const runner = stub({
+      "tech-note.md": techNote("full"),
+      "design/design.md": (run) => {
+        seen.push(run.finished!()); // nothing written yet
+        mkdirSync(join(root, "asks/ASK-1/web/design"), { recursive: true });
+        writeFileSync(join(root, "asks/ASK-1/web/design/share.html"), "<html></html>");
+        writeFileSync(doc, `---\nclient: web\napproved: false\nmockups: ["share.html"]\n---\n`);
+        seen.push(run.finished!()); // a draft
+        writeFileSync(doc, `---\nclient: web\napproved: true\nmockups: ["share.html"]\n---\n`);
+        seen.push(run.finished!()); // approved
+        return readFileSync(doc, "utf8");
+      },
+    });
+    await newAsk(store, runner, "x", { commit: false, stopAfter: "design" });
+    expect(seen).toEqual([false, false, true]);
+    // Headless roles have no such check.
+    expect(runner.runs.find((r) => !r.interactive)?.finished).toBeUndefined();
+  });
+
   it("approves a design from the command line, so the ask carries on", async () => {
     await newAsk(store, stub({ "tech-note.md": techNote("full"), "design/design.md": unapproved }), "x", { commit: false });
     expect(designAwaitsApproval(store, "ASK-1", "web")).toBe(true);

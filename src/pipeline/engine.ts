@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   askPaths,
@@ -77,6 +77,21 @@ export async function runStage(
   };
 
   opts.onStage?.(def.stage, def.role, client);
+  // An interactive role is finished once its deliverable, written in this session, is valid,
+  // checks out and says approved: true. The runner then ends the session for the user.
+  const sessionStart = Date.now();
+  const finished = def.interactive
+    ? () => {
+        const path = join(store.root, plan.primary.path);
+        if (!existsSync(path) || statSync(path).mtimeMs < sessionStart) return false;
+        try {
+          const header = parseDeliverable(readFileSync(path, "utf8"), def.header).header as { approved?: unknown };
+          return header.approved === true && !def.verify?.(header, ctx);
+        } catch {
+          return false;
+        }
+      }
+    : undefined;
   const allowedTools = allowedToolsFor(config, client, opts.toolkitRoot);
   store.appendEvent(meta.id, { type: "stage.started", ...base, model, ...(effort && { effort }), ...(allowedTools.length > 0 && { allowedTools }) });
   const started = Date.now();
@@ -89,6 +104,7 @@ export async function runStage(
       ...(effort && { effort }),
       cwd: store.root,
       interactive: def.interactive,
+      ...(finished && { finished }),
       instructions: loadInstructions(store.root, def.role, client, opts.toolkitRoot),
       allowedTools,
       inputs: plan.inputs,

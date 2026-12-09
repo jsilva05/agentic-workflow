@@ -67,4 +67,28 @@ describe("ClaudeRunner, headless", () => {
     await new ClaudeRunner(bin, 60_000).run(role(dir));
     expect(readFileSync(join(dir, "args.txt"), "utf8")).not.toContain("--effort");
   });
+
 });
+
+describe("ClaudeRunner, interactive", () => {
+  const interactive = (dir: string, finished: () => boolean): RoleRun => ({ ...role(dir), interactive: true, finished });
+  const approved = (dir: string) => () => existsSync(join(dir, "report.md")) && readFileSync(join(dir, "report.md"), "utf8").includes("approved: true");
+
+  it("ends the session once the work is approved and the session is quiet", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "runner-"));
+    // A session waiting for the user to type /exit: Ctrl+C ends it.
+    const bin = fakeClaude(dir, `trap 'exit 130' INT\necho "approved: true" > report.md\nwhile true; do sleep 0.1; done`);
+    const result = await new ClaudeRunner(bin, 60_000, 300).run(interactive(dir, approved(dir)));
+    expect(result).toMatchObject({ exitCode: 0, endedIdle: true });
+  });
+
+  it("leaves the session to the user while the work isn't approved", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "runner-"));
+    // A draft, then the user ends the session themselves a while later.
+    const bin = fakeClaude(dir, `echo "approved: false" > report.md\nsleep 1.5`);
+    const result = await new ClaudeRunner(bin, 60_000, 300).run(interactive(dir, approved(dir)));
+    expect(result.exitCode).toBe(0);
+    expect(result.endedIdle).toBeUndefined();
+  });
+});
+

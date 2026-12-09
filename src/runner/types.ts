@@ -22,6 +22,12 @@ export interface RoleRun {
   outputs: string[];
   /** Interactive roles talk to the user in the terminal; headless ones run with `claude -p`. */
   interactive: boolean;
+  /**
+   * Interactive roles: true once the role's work is done and approved (its deliverable valid and
+   * approved, written in this session). The runner then ends the session itself, so the user
+   * doesn't have to exit it.
+   */
+  finished?: () => boolean;
 }
 
 export interface RunResult {

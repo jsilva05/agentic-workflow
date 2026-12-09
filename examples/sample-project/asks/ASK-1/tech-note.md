@@ -2,6 +2,7 @@
 title: Share a list by link
 track: full
 clients: [web]
+approved: true
 restartFrom:
   web: "implementation"
 ---
