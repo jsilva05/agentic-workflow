@@ -57,7 +57,7 @@ bun run eval:roles --iteration 2 --config with_skill --runs 3       # the prompt
 bun run eval:roles --iteration 2 --config with_skill --only reviewer-a   # one role
 bun run eval:roles --iteration 3 --model haiku --runs 3 --only analyst    # a cheaper model, results in <case>/haiku/
 ```
-Before moving a role to a cheaper model, run its cases with `--model` and compare with `with_skill`. In iteration 7, Haiku matched Sonnet on QA's journeys (every broken Counter caught), so QA automation runs on Haiku; it fell short on the Analyst (open points settled silently) and both reviewers (blocking correct changes and style nits, which costs a whole extra round), which stay on Sonnet.
+Before moving a role to a cheaper model, run its cases with `--model` and compare with `with_skill`. In iteration 7, Haiku matched Sonnet on QA's journeys (every broken Counter caught), so QA automation runs on Haiku; it fell short on the Analyst (open points settled silently) and both reviewers (blocking correct changes and style nits, which costs a whole extra round), which stay on Sonnet. In iteration 8, `--effort medium` kept quality but saved about 1% overall (thinking is a small part of a role's tokens; reading files and tool output is most of it), so roles stay at their default effort. In iteration 9 the single Reviewer (`--role reviewer`) passed all 8 reviewer cases, 147/147 checks, at the cost of one reviewer of the old pair.
 Results go to `evals-workspace/iteration-N/<role>--<case>/<config>/run-K/` (git-ignored): the outputs above, `grading.json` and `timing.json`. That's the layout skill-creator's tools read, so from its folder:
 ```
 python -m scripts.aggregate_benchmark <repo>/evals-workspace/iteration-N --skill-name role-prompts
