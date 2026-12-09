@@ -19,6 +19,11 @@ export const TechNoteHeader = z.object({
    * stage each client must redo. A client missing here redoes everything after intake.
    */
   restartFrom: z.record(ClientId, RestartStage).optional(),
+  /**
+   * false while the Architect drafts it with the user, true once they agree. The orchestrator
+   * ends the Architect's session on its own once it's true. Absent (older notes): treated as agreed.
+   */
+  approved: z.boolean().optional(),
 });
 export type TechNoteHeader = z.infer<typeof TechNoteHeader>;
 

@@ -16,6 +16,8 @@ export class ClaudeRunner implements RoleRunner {
     private readonly bin = process.env.AGENTIC_CLAUDE_BIN ?? "claude",
     /** How long a headless role may sit idle after writing its deliverable before it's ended (see headless). */
     private readonly idleMs = Number(process.env.AGENTIC_IDLE_MS ?? 120_000),
+    /** How quiet an interactive session must be, once its work is approved, before it's ended (see interactive). */
+    private readonly settleMs = Number(process.env.AGENTIC_SETTLE_MS ?? 8_000),
   ) {}
 
   run(run: RoleRun): Promise<RunResult> {
@@ -32,11 +34,32 @@ export class ClaudeRunner implements RoleRunner {
     const args = [...allowedToolsArgs(run), ...effortArgs(run), "--session-id", sessionId, "--model", run.model, "--append-system-prompt", run.instructions, run.task];
     return new Promise((resolve, reject) => {
       const child = spawn(this.bin, args, { cwd: run.cwd, stdio: "inherit" });
-      child.on("error", (e) => reject(spawnError(e, this.bin)));
+      const transcript = transcriptPath(run.cwd, sessionId);
+      const primary = run.outputs[0] ? join(run.cwd, run.outputs[0]) : undefined;
+      let ended = false;
+      // Once the work is approved and the role has said its last words, end the session the way
+      // the user would (Ctrl+C twice), instead of waiting for them to type /exit.
+      const watch = run.finished
+        ? setInterval(() => {
+            if (ended || child.pid === undefined || !primary || !run.finished!()) return;
+            if (Date.now() - Math.max(mtime(primary), mtime(transcript)) < this.settleMs) return;
+            ended = true;
+            clearInterval(watch);
+            process.stdout.write("\n▶ Approved: ending the session and carrying on.\n");
+            child.kill("SIGINT");
+            setTimeout(() => child.kill("SIGINT"), 400).unref();
+            setTimeout(() => child.exitCode === null && child.kill("SIGTERM"), 5000).unref();
+          }, 1000)
+        : undefined;
+      child.on("error", (e) => {
+        clearInterval(watch);
+        reject(spawnError(e, this.bin));
+      });
       child.on("exit", (code) => {
-        const transcript = transcriptPath(run.cwd, sessionId);
+        clearInterval(watch);
         const usageLimit = readUsageLimit("", transcript);
-        resolve({ exitCode: code ?? 1, usage: readSessionUsage(transcript), transcriptPath: transcript, ...(usageLimit && { usageLimit }) });
+        // Ended by us once approved: a normal finish, whatever the signal's exit code.
+        resolve({ exitCode: ended ? 0 : (code ?? 1), usage: readSessionUsage(transcript), transcriptPath: transcript, ...(usageLimit && { usageLimit }), ...(ended && { endedIdle: true }) });
       });
     });
   }

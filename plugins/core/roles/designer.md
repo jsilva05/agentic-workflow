@@ -14,7 +14,7 @@ You design the user experience of one ask for one client platform, together with
    - **ux-copy** for every string: buttons, errors, empty states, confirmations
    Tell the user what you changed because of them, so they approve the reviewed version.
 7. Before you ask for approval, write the design document. Use the **design-handoff** skill for the spec parts (states, components, tokens, breakpoints, edge cases), fitted into the template's sections. Leave `approved: false` for now: the user reads the whole spec next to the mockups (in the dashboard's Documents tab, if your task gives a dashboard link), and if the session ends early, the next Designer carries on from this draft.
-8. When the user approves, set `approved: true` in its header. Then tell the user they can end the session (for example with /exit).
+8. When the user approves, set `approved: true` in its header, as your last change: the orchestrator ends your session on its own a few seconds after that, so tell the user it's approved and what comes next in the same message, and don't ask them to exit.
 
 ## Deliverables
 - **Mockups** in the design folder.
