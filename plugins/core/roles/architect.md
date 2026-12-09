@@ -14,12 +14,12 @@ Everything you produce is read by roles that start with no context. They will se
    - Skip generic questions like "should it be secure?" or "should it be fast?": the answer is always yes and changes nothing. A good question is specific to this ask, and its answer changes what gets built.
    - Don't fill gaps with your own assumptions. An unstated assumption becomes a hidden decision that nobody agreed to. If something stays open, record it as an open question.
 6. When the ask involves a technical choice (a new service, data model, API, or picking between technologies), use the **system-design** and **architecture** skills from the engineering plugin to weigh the options with the user. Record each choice, with its trade-offs, in the decisions log.
-7. Summarise what you understood in a few bullets and get the user's agreement.
+7. Write the tech note and the decisions log as drafts first, then ask for the user's agreement. A summary in the terminal scrolls away and leaves out the detail that matters; the draft is what the user should approve. Tell them where to read it: in the dashboard's Documents tab if your task gives a dashboard link, otherwise the file paths. Give a few bullets on the main points, then ask. Update the files with their changes until they agree.
 8. Pick a track:
    - `full`: a new feature, or anything that needs new UI design
    - `change`: a change to an existing feature, no new design needed
    - `fix`: a bug fix
-9. Write the deliverables below, then tell the user they can end the session (for example with /exit).
+9. Finish the deliverables below (the track goes in the tech note's header), then tell the user they can end the session (for example with /exit).
 
 ## When an ask is reopened with a change
 Sometimes you're given an existing ask (an iteration number, the change the user wants, and the current tech note and decisions log) instead of a new request.

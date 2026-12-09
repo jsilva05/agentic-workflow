@@ -179,7 +179,7 @@ describe("the Designer and the dashboard", () => {
     const runner = new StubRunner();
     await newAsk(store, runner, "x", { commit: false, stopAfter: "design", dashboardUrl: "http://localhost:4318/" });
     const designer = runner.runs.find((r) => r.role === "designer")!;
-    expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Designs tab, web)");
+    expect(designer.task).toContain("http://localhost:4318/#ASK-1 (Designs tab, web; your design document is in the Documents tab)");
   });
 });
 
@@ -204,12 +204,18 @@ describe("dashboard page in Chromium", () => {
       await page.goto(`${base}/#ASK-1`);
       await page.waitForSelector(".tabs button");
       const tabs = await page.$$eval(".tabs button", (bs) => bs.map((b) => (b as HTMLElement).dataset.tab!));
-      expect(tabs).toEqual(["timeline", "designs", "rounds", "usage", "files"]);
+      expect(tabs).toEqual(["timeline", "documents", "designs", "rounds", "usage", "files"]);
       for (const tab of tabs) {
         await page.click(`[data-tab="${tab}"]`);
         const html = await page.$eval("#tab", (el) => el.innerHTML);
         expect({ tab, empty: html.trim() === "" }).toEqual({ tab, empty: false });
       }
+      // Documents: the roles' documents in pipeline order, the first one open, arrows move between them.
+      await page.click('[data-tab="documents"]');
+      await page.waitForFunction(() => document.querySelector(".docs .doc-body")?.textContent !== "Loading…");
+      expect(await page.$eval(".docs .list button.sel", (b) => b.textContent)).toBe("Tech note");
+      await page.keyboard.press("ArrowRight");
+      expect(await page.$eval(".docs .list button.sel", (b) => b.textContent)).toBe("Decisions");
       // The designs index opens the full-window viewer, and Esc closes it.
       await page.click('[data-tab="designs"]');
       await page.click("[data-design-open]");
