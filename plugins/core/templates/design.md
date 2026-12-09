@@ -1,6 +1,6 @@
 ---
 client: <client id>
-approved: true
+approved: <false while the user reviews it; true once they approve>
 # One item per line, each in double quotes.
 mockups:
   - "<mockup file in this folder, e.g. share-dialog.html>"

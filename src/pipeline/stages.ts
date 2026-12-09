@@ -142,6 +142,12 @@ export function planIteration(meta: AskMeta, header: TechNoteHeader): { clients:
   return { clients, restartFrom };
 }
 
+/** Where the user reads a role's documents while it works: the dashboard's Documents tab, when it's running. */
+const documentsNote = (ctx: PlanContext): string[] =>
+  ctx.dashboardUrl
+    ? [`The user reads your documents in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Documents tab). Point them there, instead of pasting the document in the terminal.`]
+    : [];
+
 export const INTAKE: StageDef<typeof TechNoteHeader> = {
   stage: "intake",
   role: "architect",
@@ -163,6 +169,7 @@ export const INTAKE: StageDef<typeof TechNoteHeader> = {
           ``,
           clients,
           `Also write ${rel(abs.decisions)}: the decisions made with the user, one bullet each.`,
+          ...documentsNote(ctx),
         ],
         commitPaths: [rel(abs.dir), OVERVIEW],
       };
@@ -179,6 +186,7 @@ export const INTAKE: StageDef<typeof TechNoteHeader> = {
         `Update ${rel(abs.techNote)} in place so it describes the ask as it should be now, and add the new decisions to ${rel(abs.decisions)}.`,
         `Where each client stands: ${where.join(", ")}. ${clients}`,
         `In the header, set restartFrom for each client this change affects: the earliest of design, analysis or implementation that must be redone.`,
+        ...documentsNote(ctx),
       ],
       commitPaths: [rel(abs.dir), OVERVIEW],
     };
@@ -223,7 +231,7 @@ export const DESIGN: StageDef<typeof DesignHeader> = {
         `Put mockups in ${rel(c.design)}/.`,
         `Existing ${ctx.client} code (for consistency): ${codePath(ctx)}/`,
         ...(ctx.dashboardUrl
-          ? [`The user sees your mockups live in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Designs tab, ${ctx.client}). Point them there, by mockup name, whenever you have something to show.`]
+          ? [`The user sees your mockups live in the project's dashboard, already open in their browser: ${ctx.dashboardUrl.replace(/#.*$/, "")}#${ctx.meta.id} (Designs tab, ${ctx.client}; your design document is in the Documents tab). Point them there, by mockup name, whenever you have something to show.`]
           : []),
         ...update.notes,
         ...(unapproved
