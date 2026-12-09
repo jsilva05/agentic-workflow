@@ -1,11 +1,13 @@
 import type { Usage } from "../formats/events.js";
-import type { ClientId, Model, RoleId } from "../formats/index.js";
+import type { ClientId, Effort, Model, RoleId } from "../formats/index.js";
 
 /** Everything a role run needs. Paths are relative to the project root. */
 export interface RoleRun {
   role: RoleId;
   client?: ClientId;
   model: Model;
+  /** Claude Code's effort level; the model's default when absent. */
+  effort?: Effort;
   /** Project root; the Claude Code process runs here. */
   cwd: string;
   /** The role's instructions (toolkit role + project overrides), appended to Claude Code's system prompt. */

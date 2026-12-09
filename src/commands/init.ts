@@ -135,5 +135,5 @@ Optional. Add \`<role>.md\` here to give one role extra rules for this project o
 for example \`developer.md\` or \`reviewer-a.md\`. Use \`<client>/<role>.md\` (e.g. \`web/developer.md\`)
 for rules that apply to one client only. They are layered on top of the toolkit's role.
 
-Roles: architect, designer, analyst, developer, reviewer-a, reviewer-b, qa-automation, qa-exploratory, utility.
+Roles: architect, designer, analyst, developer, reviewer (or reviewer-a and reviewer-b in pair mode), qa-automation, qa-exploratory, utility.
 `;

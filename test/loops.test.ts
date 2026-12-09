@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { initProject } from "../src/commands/init.js";
 import { newAsk, runAsk } from "../src/commands/new.js";
+import { ProjectConfig } from "../src/formats/index.js";
 import { StubRunner, defaultContent } from "../src/runner/stub.js";
 import type { RoleRun } from "../src/runner/types.js";
 import { ProjectStore } from "../src/store.js";
@@ -18,6 +19,8 @@ let store: ProjectStore;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "agentic-loops-"));
   initProject(root, { name: "demo", clients: { web: "web" } }, loadToolkit());
+  // These tests were written for two reviewers (A and B); single-reviewer mode has its own tests.
+  { const p = join(root, ".agentic/config.json"); const c = JSON.parse(readFileSync(p, "utf8")); writeFileSync(p, JSON.stringify({ ...c, review: { ...c.review, mode: "pair" } })); }
   store = new ProjectStore(root);
 });
 
@@ -43,9 +46,26 @@ const setConfig = (patch: object) => {
   writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), ...patch }));
 };
 
+describe("single reviewer (the default)", () => {
+  it("one reviewer reviews each round, and checks the fix after a send-back", async () => {
+    setConfig({ review: { mode: "single" } });
+    const runner = stub("full", (role, round) => (role === "reviewer" && round === 1 ? "fail" : "pass"));
+    const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
+
+    expect(steps(runner).filter((s) => s.startsWith("reviewer"))).toEqual(["reviewer#1", "reviewer#2"]);
+    expect(runner.runs.find((r) => r.role === "reviewer")!.outputs).toEqual(["asks/ASK-1/web/reviews/round-1-reviewer.md"]);
+    expect(meta.clients.web).toMatchObject({ stage: "done", round: 2 });
+  });
+
+  it("is what a new project gets", () => {
+    const config = JSON.parse(readFileSync(join(root, ".agentic/config.json"), "utf8"));
+    expect(ProjectConfig.parse({ ...config, review: undefined }).review.mode).toBe("single");
+  });
+});
+
 describe("review loop", () => {
   it("from round 2, reruns only the reviewers who blocked", async () => {
-    setConfig({ review: { secondReviewer: "always" } });
+    setConfig({ review: { mode: "pair", secondReviewer: "always" } });
     const runner = stub("change", (role, round) => (role === "reviewer-b" && round === 1 ? "fail" : "pass"));
     const { meta } = await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
@@ -55,7 +75,7 @@ describe("review loop", () => {
   });
 
   it("reruns every reviewer when the work came back from QA, not from review", async () => {
-    setConfig({ review: { secondReviewer: "always" } });
+    setConfig({ review: { mode: "pair", secondReviewer: "always" } });
     const runner = stub("change", (role, round) => (role === "qa-exploratory" && round === 1 ? "fail" : "pass"));
     await newAsk(store, runner, "x", { journeys: passing, commit: false });
 
@@ -94,7 +114,7 @@ describe("review loop", () => {
   });
 
   it("only passes on the reports that failed", async () => {
-    setConfig({ review: { secondReviewer: "always" } });
+    setConfig({ review: { mode: "pair", secondReviewer: "always" } });
     const runner = stub("change", (role, round) => (role === "reviewer-b" && round === 1 ? "fail" : "pass"));
     await newAsk(store, runner, "x", { journeys: passing, commit: false });
     const dev2 = runner.runs.find((r) => r.role === "developer" && r.outputs[0]!.includes("round-2"))!;
@@ -154,12 +174,12 @@ describe("which checkers run", () => {
   });
 
   it("follows secondReviewer: never and always", async () => {
-    setConfig({ review: { secondReviewer: "never" } });
+    setConfig({ review: { mode: "pair", secondReviewer: "never" } });
     const never = stub("full");
     await newAsk(store, never, "x", { journeys: passing, commit: false });
     expect(steps(never)).not.toContain("reviewer-b#1");
 
-    setConfig({ review: { secondReviewer: "always" } });
+    setConfig({ review: { mode: "pair", secondReviewer: "always" } });
     const always = stub("fix");
     await newAsk(store, always, "y", { journeys: passing, commit: false });
     expect(steps(always)).toContain("reviewer-b#1");

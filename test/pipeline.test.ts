@@ -23,6 +23,8 @@ let store: ProjectStore;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "agentic-pipeline-"));
   initProject(root, { name: "demo", clients: { web: "web", android: "apps/android" } }, loadToolkit());
+  // These tests were written for two reviewers (A and B); single-reviewer mode has its own tests.
+  { const p = join(root, ".agentic/config.json"); const c = JSON.parse(readFileSync(p, "utf8")); writeFileSync(p, JSON.stringify({ ...c, review: { ...c.review, mode: "pair" } })); }
   store = new ProjectStore(root, () => new Date("2026-12-16T09:00:00.000Z"));
 });
 

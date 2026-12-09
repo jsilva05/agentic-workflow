@@ -58,4 +58,13 @@ describe("ClaudeRunner, headless", () => {
     expect(result.endedIdle).toBeUndefined();
     expect(existsSync(join(dir, "report.md"))).toBe(true);
   });
+
+  it("passes the role's effort level to Claude Code", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "runner-"));
+    const bin = fakeClaude(dir, `echo "$@" > args.txt\necho "---" > report.md`);
+    await new ClaudeRunner(bin, 60_000).run({ ...role(dir), effort: "medium" });
+    expect(readFileSync(join(dir, "args.txt"), "utf8")).toContain("--effort medium");
+    await new ClaudeRunner(bin, 60_000).run(role(dir));
+    expect(readFileSync(join(dir, "args.txt"), "utf8")).not.toContain("--effort");
+  });
 });
