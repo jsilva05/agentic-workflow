@@ -28,6 +28,7 @@ In the real pipeline the journeys gate runs after the Developer, before review. 
 | | `catches-broken-implementations` | the cap with the names given, so 7 broken caps can be run against the journeys |
 | | `records-a-design-gap` | the design asks for more than the tech note: a decision, recorded for the Developers |
 | | `drops-removed-behaviour` | a reopened ask removes an action: gone from contract and journeys, and a Counter still offering it fails |
+| | `keeps-platform-differences-in-state` | an ask that differs by platform (Reset by gesture or button; sharing on phones only): one contract and one set of journeys, the differences as state, no platform checks |
 | Tech Analyst | `plans-the-cap` | a plan in Reflex terms: rules in the ViewModel, the contract's names, QA's notes, boundary tests |
 | | `flags-open-points` | a retry the spec leaves open in two places: raised under Risks, not decided |
 | | `updates-plan-for-change` | iteration 2 (maximum 20, a Fill action): the plan updated in place |

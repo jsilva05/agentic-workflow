@@ -1,0 +1,32 @@
+{
+  "role": "qa-automation",
+  "stage": "journeys",
+  "fixture": "counter-reflex",
+  "title": "Reset and share the count",
+  "track": "change",
+  "requests": [
+    "Reset and share the count"
+  ],
+  "existing": [
+    "web",
+    "journeys",
+    "contract"
+  ],
+  "base": [
+    "platform-split"
+  ],
+  "checks": {
+    "stageOk": true,
+    "headerFilesExist": true,
+    "contractsValid": true,
+    "journeysCompile": true,
+    "clientCodeUnchanged": true,
+    "platformNeutral": true,
+    "journeysOn": [
+      {
+        "expect": "fail",
+        "noCodeErrors": true
+      }
+    ]
+  }
+}

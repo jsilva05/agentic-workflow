@@ -12,6 +12,8 @@ You write the spec every client is built against, before any of them is built: t
 
 ## What good looks like
 - Journeys test what a user would see, through the contract's state. Never a platform's internals, never one platform's quirks: the same file must pass on every client.
+- When the ask differs by platform (a camera on phones, a file picker on web), the difference goes in the contract, as state the journeys read: a field such as `canTakePhoto`, or an action every platform lists that does nothing where it doesn't apply. Then one journey covers every platform by following the state, never by checking which platform it runs on (no `REFLEX_PLATFORM` in a journey). A view-level difference (a long press on phones, a button on web) is the same action in the contract: note the gesture for the Developers. What happens inside one platform only (how it stores data, migrating from an older storage, asking the OS for permission) isn't a journey: put it under "Notes for the Developers" for that client's own tests.
+- Changing an existing screen, keep its contract: add fields and actions, and never rename or remove an existing one unless the tech note removes that behaviour. Every client already builds against those names, and the journeys of earlier asks use them.
 - Names come from the contract and are the same everywhere: screen names in PascalCase, state fields and action inputs in camelCase.
 - Precise enough to be unambiguous: exact error text, exact formats (dates, money), what happens at the boundaries.
 - Don't change any client's code. If a contract needs something no client has yet, that's what the Developers will build.

@@ -176,6 +176,9 @@ type Header = { contracts?: string[]; journeys?: string[]; fixtures?: string[] }
 const read = (root: string, p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), "utf8") : "");
 const journeyFiles = (root: string) =>
   existsSync(join(root, "journeys")) ? readdirSync(join(root, "journeys"), { recursive: true }).map(String).filter((f) => f.endsWith(".test.ts") && !f.includes("node_modules")).map((f) => `journeys/${f}`) : [];
+/** Every TypeScript file in journeys/ but the SDK: tests and the helpers they import. */
+const journeySources = (root: string) =>
+  existsSync(join(root, "journeys")) ? readdirSync(join(root, "journeys"), { recursive: true }).map(String).filter((f) => f.endsWith(".ts") && f !== "sdk.ts" && !f.includes("node_modules")).map((f) => `journeys/${f}`) : [];
 const contractFiles = (root: string) => (existsSync(join(root, "contract")) ? readdirSync(join(root, "contract")).filter((f) => f.endsWith(".json")).map((f) => `contract/${f}`) : []);
 
 export function contractProblems(file: string, text: string): string[] {
@@ -245,7 +248,7 @@ export function journeysChecks(k: JourneysChecks, root: string, header: Header, 
   }
   if (k.clientCodeUnchanged) add("QA changed no client code (web/, ios/, android/)", clientChanges.length === 0, clientChanges.join(", ") || "no client changes");
   if (k.platformNeutral) {
-    const hits = journeyFiles(root).flatMap((f) => {
+    const hits = journeySources(root).flatMap((f) => {
       const text = read(root, f);
       return PLATFORM_SPECIFIC.filter((re) => re.test(text)).map((re) => `${f}: ${re.source}`);
     });
