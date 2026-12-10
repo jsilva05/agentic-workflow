@@ -48,4 +48,5 @@ There are no sleeps and no "wait for element" helpers.
 - **Test what the spec says**, through state a user could see. Never assert on internals.
 - **Every acceptance criterion maps to at least one journey step.** Name the criterion in a comment above the step when it isn't obvious.
 - **Fixtures:** one file per situation, named for it (`inventory-basic`, `inventory-save-fails`). Reuse an existing fixture when the situation is the same.
+- Platforms that differ show it in state, not in the journey: a capability is a field (`canTakePhoto: false` on web), and the journey follows it (`if (s.canTakePhoto) …`). A journey never asks which platform it runs on (`REFLEX_PLATFORM` is for the SDK only). A platform's internals (its storage, migrations, OS permission prompts) are tested in that client's own unit tests.
 - A journey must pass on every platform before the feature is done. If it can only pass on one, the platforms disagree: that's a bug in one of them, or a contract that isn't precise enough.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: keeps-platform-differences-in-state
+expected_outcome: |
+  one contract and one set of journeys for every platform: Reset is one action, sharing is state the journeys follow, and no journey checks which platform it runs on.
